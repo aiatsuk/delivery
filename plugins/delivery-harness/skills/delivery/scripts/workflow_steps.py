@@ -381,6 +381,16 @@ def step_review_close(a) -> dict:
 
 def step_finish(a) -> dict:
     owner = task_owner(a.run, a.task)
+    if owner["status"] == "REPORTED" and not owner.get("patch"):
+        # A task the loop ran without lenses: the engine decides whether its gates verify it and
+        # refuses a task with a risky tag, which needs its review.
+        ok, result = delivery("accept", "--run", a.run, "--task", a.task)
+        if not ok:
+            reason = refusal(result)
+            return {"patch": "", "sha256": "", "files": [], "tree": "", "verify_clean_exit": 1,
+                    "output": f"the engine did not accept task {a.task} on its gates: {reason}",
+                    "blocked": f"task {a.task} was not verified on its gates: {reason}"}
+        owner = task_owner(a.run, a.task)
     worktree = owner["path"]
     code, tree = git(worktree, "write-tree")
     files = paths(worktree, "diff", "--cached", "--name-only")
@@ -393,7 +403,7 @@ def step_finish(a) -> dict:
     clean = actual == patch["sha256"] and not worktree_state(worktree, [])["unstaged"]
     return {"patch": str(path), "sha256": actual, "files": files, "tree": tree.strip() if code == 0 else "",
             "verify_clean_exit": 0 if clean else 1,
-            "output": "the engine exported the reviewed patch" if clean else "the saved patch or the worktree changed after review"}
+            "output": "the engine exported the verified patch" if clean else "the saved patch or the worktree changed after verification"}
 
 
 # ---------------------------------------------------------------- arguments for the loop
@@ -431,11 +441,35 @@ def tier_lens(table: dict, tier: int) -> dict:
     return {"model": entry["model"], "effort": entry.get("review_effort") or entry.get("effort")}
 
 
+def review_effort_of(table: dict, model: str):
+    """The review level of the lowest tier that runs `model`; tier 3's when no tier runs it."""
+    for tier in (1, 2, 3):
+        if table["tiers"][str(tier)]["model"] == model:
+            return tier_lens(table, tier)["effort"]
+    return tier_lens(table, 3)["effort"]
+
+
+def adversary_lens(table: dict, tier: int, reviewer: int) -> dict:
+    """Mirrors orchestrate's plan.py adversary_lens: the adversary model at the review level of the
+    tier that runs it, moved off the implementer's model to the reviewer tier (or one tier more)."""
+    entry = table["adversary"]
+    lens = {"model": entry["model"], "effort": entry.get("effort") or review_effort_of(table, entry["model"])}
+    implementer = tier_step(table, tier)["model"]
+    if lens["model"] == implementer:
+        lens = tier_lens(table, reviewer)
+        if lens["model"] == implementer:
+            lens = tier_lens(table, 2 if tier != 2 else 3)
+    return lens
+
+
 def task_routing(table: dict, task: dict, a) -> tuple[dict, list[dict]]:
     """The implementer step and review lenses for one task.
 
-    A model the user selected (--model, --review-model) wins over the task's tier. A task
-    without a tier keeps the host's configured model, as plans written before tiers did.
+    The task's gates decide a task without a risky tag, so it gets no lens unless the user names one
+    (--lens); the engine then verifies it on its gates (`accept`). A risky tag adds the adversary,
+    `security` also the security lens. The whole change gets one review of the integrated diff.
+    A model the user selected (--model, --review-model) wins over the task's tier. A task without a
+    tier keeps the host's configured model, as plans written before tiers did.
     """
     tier, reviewer, risk = routed_fields(task)
     if a.model or not tier:
@@ -444,7 +478,7 @@ def task_routing(table: dict, task: dict, a) -> tuple[dict, list[dict]]:
         step = {"tier": tier, **tier_step(table, tier)}
         if a.effort:
             step["effort"] = a.effort
-    keys = list(dict.fromkeys(a.lens or ["conformance"]))
+    keys = list(dict.fromkeys(a.lens or []))
     risk = set(risk)
     if risk & set(table["risky_tags"]) and "adversary" not in keys:
         keys.append("adversary")
@@ -453,16 +487,28 @@ def task_routing(table: dict, task: dict, a) -> tuple[dict, list[dict]]:
     if a.review_model or a.model or not tier:
         model, effort = a.review_model or a.model, a.review_effort or a.effort
         return step, [{"key": key, "model": model, "effort": effort} for key in keys]
-    conformance = tier_lens(table, reviewer or max(table["reviewer_default_tier"], tier))
-    adversary = {"model": table["adversary"]["model"], "effort": table["adversary"].get("effort")}
-    if adversary["model"] == conformance["model"]:
-        top = tier_lens(table, 3)
-        adversary = tier_lens(table, 2) if conformance["model"] == top["model"] else top
+    reviewer = reviewer or max(table["reviewer_default_tier"], tier)
+    conformance = tier_lens(table, reviewer)
+    adversary = adversary_lens(table, tier, reviewer)
     effort = a.review_effort or a.effort
     for lens in (conformance, adversary):
         if effort:
             lens["effort"] = effort
     return step, [{"key": key, **(adversary if key == "adversary" else conformance)} for key in keys]
+
+
+def integration_routing(table: dict, plan: dict, a) -> list[dict]:
+    """The one review of the integrated diff: a conformance lens at tier 3's review level when the plan
+    routes by tier, the configured model otherwise; --lens adds lenses, --review-model/--model override."""
+    keys = ["conformance"] + [key for key in dict.fromkeys(a.lens or []) if key != "conformance"]
+    tiered = any(t.get("tier") for t in plan.get("tasks", []))
+    if a.review_model or a.model or not tiered:
+        model, effort = a.review_model or a.model, a.review_effort or a.effort
+        return [{"key": key, "model": model, "effort": effort} for key in keys]
+    lens = tier_lens(table, 3)
+    if a.review_effort or a.effort:
+        lens["effort"] = a.review_effort or a.effort
+    return [{"key": key, **lens} for key in keys]
 
 
 DIRECT_MAX_TASKS = 2
@@ -540,13 +586,8 @@ def build_args(a) -> dict:
         if not owner:
             raise StepError("the run has no integration worktree; run integrate first")
         plan = run["plan"]
-        planned = plan.get("tasks", [])
-        # The integrated diff is reviewed at the top tier when the plan routes by tier, with an
-        # adversary when any task carried a risky tag; untiered plans keep the configured model.
-        whole = {"risk": sorted({tag for t in planned for tag in t.get("risk", [])})}
-        if any(t.get("tier") for t in planned):
-            whole.update(tier=3, reviewer_tier=3)
-        _, lenses = task_routing(table, whole, a)
+        # The one review of the whole change; risky tasks already had their adversary.
+        lenses = integration_routing(table, plan, a)
         integration = {
             # refresh rebases the integration and records the new base on it, not on the run.
             "worktree": owner["path"], "base_sha": owner["base_sha"], "acceptance": plan.get("goal", ""),

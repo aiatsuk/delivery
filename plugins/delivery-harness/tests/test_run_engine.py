@@ -454,5 +454,77 @@ class GateTimeoutTests(RunFixture):
         self.assertEqual((True, 1), (receipt["timed_out"], receipt["timeout_seconds"]))
 
 
+class GateVerificationTests(RunFixture):
+    """A task without a risky tag is verified on its gates (accept); the integrated review stays required."""
+
+    def risky_plan(self):
+        value = plan()
+        value["tasks"][0].update(tier=2, risk=["data"])
+        return value
+
+    def test_accept_verifies_on_green_gates_and_the_run_still_needs_the_integrated_review(self):
+        self.begin(); self.implement()
+        self.assertTrue(e.execute_gate(self.root, task_id="value")["passed"])
+        run = e.accept_task(self.root, "value")
+        owner = run["tasks"]["value"]
+        self.assertEqual(owner["status"], "VERIFIED")
+        self.assertTrue(Path(owner["patch"]["path"]).is_file())
+        self.assertEqual([r for r in run["reviews"] if r["task"] == "value"], [])
+        e.integrate(self.root)
+        self.assertTrue(e.execute_gate(self.root, case_id="value-check")["passed"])
+        with self.assertRaisesRegex(e.RunError, "integrated diff is required"):
+            e.ready(self.root)
+        e.review(self.root, "fixture-integration-reviewer", "PASS", PASS_EVIDENCE)
+        self.assertEqual(e.ready(self.root)["state"], "READY_TO_PUBLISH")
+
+    def test_accept_refuses_without_a_green_gate(self):
+        self.begin(); self.implement(changes={"value.txt": "wrong\n"})
+        with self.assertRaisesRegex(e.RunError, "planned gates"):
+            e.accept_task(self.root, "value")
+        self.assertFalse(e.execute_gate(self.root, task_id="value")["passed"])
+        with self.assertRaisesRegex(e.RunError, "planned gates"):
+            e.accept_task(self.root, "value")
+        self.assertEqual(e.load(self.root)["tasks"]["value"]["status"], "REPORTED")
+
+    def test_accept_refuses_a_task_with_a_risky_tag(self):
+        self.begin(self.risky_plan()); self.implement()
+        self.assertTrue(e.execute_gate(self.root, task_id="value")["passed"])
+        with self.assertRaises(e.RunError) as refused:
+            e.accept_task(self.root, "value")
+        self.assertEqual(refused.exception.code, "review_required")
+        e.review(self.root, "fixture-reviewer", "PASS", PASS_EVIDENCE, task_id="value")
+        self.assertEqual(e.load(self.root)["tasks"]["value"]["status"], "VERIFIED")
+
+    def test_accept_refuses_content_that_received_a_fail_review(self):
+        self.begin(); self.implement()
+        self.assertTrue(e.execute_gate(self.root, task_id="value")["passed"])
+        e.review(self.root, "fixture-reviewer", "FAIL", "Synthetic FAIL: the value misses a requirement.", task_id="value",
+                 finding_keys=["value.txt|behavior"])
+        with self.assertRaises(e.RunError) as refused:
+            e.accept_task(self.root, "value")
+        self.assertIn(refused.exception.code, {"task_state", "review_reroll"})
+
+    def test_accept_refuses_a_verified_task_and_a_changed_one_goes_stale(self):
+        self.begin(); path = self.implement()
+        self.assertTrue(e.execute_gate(self.root, task_id="value")["passed"])
+        e.accept_task(self.root, "value")
+        with self.assertRaises(e.RunError) as refused:
+            e.accept_task(self.root, "value")
+        self.assertEqual(refused.exception.code, "task_state")
+        (path / "value.txt").write_text("after\nmore\n")
+        git(path, "add", "value.txt")
+        with self.assertRaises(e.RunError) as stale:
+            e.integrate(self.root)
+        self.assertIn(stale.exception.code, {"stale_task", "stale_report"})
+
+    def test_cli_accept(self):
+        self.begin(); self.implement()
+        self.assertTrue(e.execute_gate(self.root, task_id="value")["passed"])
+        proc = subprocess.run([sys.executable, "-B", str(SCRIPTS / "delivery.py"), "accept", "--run", str(self.root), "--task", "value"],
+                              capture_output=True, text=True, env={**os.environ, "DELIVERY_WORKFLOW_HOST_ROOT": str(self.host_root)})
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(e.load(self.root)["tasks"]["value"]["status"], "VERIFIED")
+
+
 if __name__ == "__main__":
     unittest.main()

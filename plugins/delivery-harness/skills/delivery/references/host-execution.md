@@ -50,9 +50,10 @@ not interpreted.
 
 Use the available native Agent/subagent facility with the same ownership and
 report contract. Do not require a second orchestration plugin. Spawn implementers
-and reviewers on their task tier's model from `routing.json`, as `workflow_steps.py
-path` reports it; untiered tasks and the coordinator keep the configured model, and
-a model the user selected overrides the tiers. If the host cannot resume a prior
+and reviewers with the model and the effort of their task tier from `routing.json`, as
+`workflow_steps.py path` reports them: an Agent call without `effort` runs at the
+session's level, the most expensive one. Untiered tasks and the coordinator keep the
+configured model, and a model the user selected overrides the tiers. If the host cannot resume a prior
 handle, record its observed absence, preserve the worktree, and register a fresh
 dispatch for an authorized retry. Never reuse a prior report as its new result.
 
@@ -60,10 +61,10 @@ dispatch for an authorized retry. Never reuse a prior report as its new result.
 
 `workflow_steps.py --run ROOT path` returns `direct` for a Small run whose open
 tasks are at most two, independent of each other and free of risky tags, with each
-task's implementer and reviewer models and efforts. Spawn with both, or the tier
-effort is lost. Run those tasks on the native-agent path
-(`task-register`, a spawned worker, `task-report`, the gates, a typed `review` by a
-separate agent): the loop would add seven relay agents to every pass of a task.
+task's implementer model and effort (`reviewers` is empty: such a task needs none).
+Spawn with both, or the tier effort is lost. Run those tasks on the native-agent path
+(`task-register`, a spawned worker, `task-report`, the gates, then `accept --task T`,
+which verifies the task on its gates): the loop would add relay agents to every pass.
 Anything else returns `loop` and the reasons. Unlike orchestrate's root plus review, the direct
 path still spawns one implementer per task in its own worktree, so two independent tasks fit it.
 
@@ -79,11 +80,13 @@ session. Saved workflows load when a session starts. The loop refuses arguments 
 another version; refresh the saved copy after an update.
 
 1. `scripts/workflow_steps.py --run ROOT args` prints the arguments: every
-   unverified task (or `--task T …`), the lenses (`--lens`, default conformance),
-   each task's implementer and reviewer models from its tier (`--model`/`--effort`
+   unverified task (or `--task T …`), its lenses (none for an ordinary task, the
+   adversary for a risky tag, `security` for that tag; `--lens` adds more),
+   each task's implementer and reviewer models and efforts from its tier (`--model`/`--effort`
    only when the user selected one model for all), and the
    engine's report and verdict schemas. `--integration` instead targets the
-   integration worktree after `integrate` and the integrated gates.
+   integration worktree after `integrate` and the integrated gates: the one
+   independent review of the whole change, a conformance lens at tier 3's review level.
 2. The loop runs each task in dependency order. It calls `workflow_steps.py`, which
    runs ordinary engine commands, through relay agents: `prepare` (`task-prepare`, or
    `resume_at: "gate"` for a REPORTED task, described below),
@@ -97,7 +100,9 @@ another version; refresh the saved copy after an update.
    (`task-rework --decision code-fix` with `file|kind` finding keys),
    `review-open` (`review-token` per lens), one reviewer per lens returning its
    token, `review-close` (`review-import` of every lens; the engine's verdict wins),
-   and `finish` (the engine's exported patch). Any engine block, spent budget,
+   and `finish` (the engine's exported patch). A task without lenses goes from a green
+   gate straight to `finish`, which runs `accept`: the engine verifies the task on its
+   gates, or refuses a task with a risky tag (`review_required`), which blocks it. Any engine block, spent budget,
    non-converging finding or invalidated attempt ends the task BLOCKED with the
    engine's reason; the coordinator decides as for a manual run.
 3. Journal rules: `task-import` finds the one result carrying the dispatch ID in
@@ -229,8 +234,9 @@ same actor. Supply the approved contract, actual diff, current base/head, gate
 receipts and claimed result. The reviewer independently runs relevant checks and
 returns PASS or FAIL with concrete evidence: a PASS needs at least two lines and 160
 characters naming what was observed per acceptance item and each rerun gate. It does not edit code or authority
-records. Review the integrated diff as well as tasks, including omissions,
-negative requirements, failure paths, security boundaries and cleanup.
+records. The gates decide an ordinary task; a risky task also gets an adversary review;
+the integrated diff gets the one review of the whole change, which covers omissions,
+problems between tasks, negative requirements, failure paths, security boundaries and cleanup.
 
 For changes to in-flight requests, coalescing, retries or cancellation, exercise
 two events in the same turn with collaborators that complete synchronously or

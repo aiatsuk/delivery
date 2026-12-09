@@ -1353,6 +1353,53 @@ def review(root, actor: str, verdict: str, evidence: str, *, task_id: str | None
     return load(root)
 
 
+def task_needs_review(run: dict, task_id: str) -> bool:
+    """Whether a task needs its own independent review before it counts as verified.
+
+    A task with a risky tag (routing.json `risky_tags`) does: its failure modes rarely show in a gate.
+    Any other task is verified by its planned gates, and the whole change by the one independent
+    review of the integrated diff, which `ready` still requires.
+    """
+    risk = set(task_plan(run, task_id).get("risk") or [])
+    return bool(risk) and bool(risk & set(routing_table()["risky_tags"]))
+
+
+def accept_task(root, task_id: str, expected_revision=None) -> dict:
+    """Verify a task without a risky tag on its gates: every planned gate passed on the current
+    content, the report is current, the change stays in scope and no FAIL review stands on it.
+    Exports the patch exactly as a PASS review does."""
+    with transaction(root, "task_verified_by_gate", expected_revision) as run:
+        assert_plan(run)
+        assert_gates_idle(run, task_id=task_id)
+        _implementation_state(run)
+        owner = run["tasks"].get(task_id)
+        require(owner, "missing_worktree", "Prepare the owned task worktree first.")
+        _require_current_dependencies(run, task_id)
+        require(owner["status"] == "REPORTED", "task_state", "Accept only a returned task report that is not verified yet.")
+        require(not task_needs_review(run, task_id), "review_required",
+                f"Task {task_id} carries a risky tag; it needs an independent review (review-token and review-import, or review).")
+        require(not _pending_request(run, task_id), "workflow_review_required",
+                "Review tokens are open for this task; import their verdicts instead of accepting it on its gates.")
+        require(gates_current(run, task_id), "gate_required", "Run all planned gates on the current content before accepting the task.")
+        snap = snapshot(run, task_id)
+        require(not _unoverridden_failures(run, task_id, snap), "review_reroll",
+                "This exact content already received a FAIL review; change the content through rework, or record the user's review_override.")
+        report = owner["report"]
+        require(report and evidence_current(report, snap), "stale_report", "Collect an updated implementer report after changes.")
+        require(snap["files"] and all(covered(p, task_plan(run, task_id)["paths"]) for p in snap["files"]), "scope_violation",
+                "The task's changes are empty or left its owned scope.")
+        patches = Path(root) / "patches"
+        patches.mkdir(exist_ok=True)
+        patch = git_ops.export_patch(owner["path"], str(patches / f"v{run['spec_version']}-{task_id}-r{run['revision']}.patch"), snap["files"])
+        owner.update(status="VERIFIED", patch=patch, gate_verified={"snapshot": snap, "plan_hash": run["plan_hash"], "at": now()})
+    return load(root)
+
+
+def _verified_by_gate(run: dict, task_id: str, owner: dict, snap: dict) -> bool:
+    accepted = owner.get("gate_verified")
+    return bool(accepted) and not task_needs_review(run, task_id) and evidence_current(accepted, snap)
+
+
 def _review_target(task_id: str | None) -> str:
     return f"task:{task_id}" if task_id is not None else "integration"
 
@@ -1771,7 +1818,8 @@ def _verify_task_current(run: dict, task_id: str, seen: set[str], late: bool = T
     snap = snapshot(run, task_id)
     require(owner.get("report") and owner["report"].get("dispatch_id") == owner.get("agent", {}).get("dispatch_id") and evidence_current(owner["report"], snap), "stale_report", f"Task {task_id} changed after verification or lacks its current dispatch report.")
     reviews = [r for r in run["reviews"] if r["task"] == task_id]
-    require(reviews and reviews[-1]["verdict"] == "PASS" and evidence_current(reviews[-1], snap) and gates_current(run, task_id), "stale_task", f"Task {task_id} changed after verification.")
+    reviewed = bool(reviews) and reviews[-1]["verdict"] == "PASS" and evidence_current(reviews[-1], snap)
+    require((reviewed or _verified_by_gate(run, task_id, owner, snap)) and gates_current(run, task_id), "stale_task", f"Task {task_id} changed after verification.")
     if late and not run.get("integration"):
         failures = _unoverridden_failures(run, task_id, snap)
         require(not failures, "late_review_fail", f"Task {task_id} has a FAIL review on its verified content from {failures[0]['actor'] if failures else ''}; rework it, "
@@ -2044,7 +2092,7 @@ def _mark_rework(run: dict, task_id: str, reason: str, decision: str = "code-fix
     history = owner.setdefault("rework_history", [])
     previous = next((entry for entry in reversed(history) if entry.get("decision", "code-fix") == "code-fix"), None)
     history.append({"reason": reason, "report": owner.get("report"), "patch": owner.get("patch"), "at": now(), "decision": decision, "finding_keys": finding_keys})
-    owner.update(status="REWORK", patch=None, report=None)
+    owner.update(status="REWORK", patch=None, report=None, gate_verified=None)
     if decision == "code-fix":
         owner["rework_rounds"] = owner.get("rework_rounds", 0) + 1
         limit = rework_limits(run, task_id)["code-fix"]

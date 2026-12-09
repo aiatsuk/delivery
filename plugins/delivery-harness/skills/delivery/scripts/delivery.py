@@ -35,7 +35,7 @@ def parser():
     listing.add_argument("--repo", required=True)
     listing.add_argument("--store")
     sub.add_parser("doctor", help="Check local capabilities without network or installation changes.")
-    for name in ("plan", "approve", "authorize", "start", "status", "task-prepare", "task-register", "task-report", "task-import", "task-abandon", "task-rework", "fix-register", "fix-report", "gate", "gate-recover", "review", "review-token", "review-import", "integrate", "ready", "capture-verification", "commit", "publish", "refresh", "merge", "cleanup", "finish-local", "block", "resume", "revise"):
+    for name in ("plan", "approve", "authorize", "start", "status", "task-prepare", "task-register", "task-report", "task-import", "task-abandon", "task-rework", "fix-register", "fix-report", "gate", "gate-recover", "accept", "review", "review-token", "review-import", "integrate", "ready", "capture-verification", "commit", "publish", "refresh", "merge", "cleanup", "finish-local", "block", "resume", "revise"):
         q = sub.add_parser(name)
         q.add_argument("--run", required=True)
         if name != "status":
@@ -91,6 +91,8 @@ def parser():
         if name == "review":
             q.add_argument("--task")
             q.add_argument("--verdict", required=True, choices=["PASS", "FAIL"])
+        if name == "accept":
+            q.add_argument("--task", required=True, help="A task without a risky tag whose planned gates passed on its current content.")
         if name == "gate":
             q.add_argument("--task")
             q.add_argument("--case")
@@ -151,6 +153,7 @@ def dispatch(a):
     if a.command == "fix-report": return engine.report_fix(a.run, a.actor, read_json(a.file), revision)
     if a.command == "gate": return engine.execute_gate(a.run, task_id=a.task, case_id=a.case, gate_index=a.index, timeout=a.timeout, expected_revision=revision)
     if a.command == "gate-recover": return engine.gate_jobs.recover(a.run, a.job, read_text(a.evidence_file), expected_revision=revision)
+    if a.command == "accept": return engine.accept_task(a.run, a.task, revision)
     if a.command == "review": return engine.review(a.run, a.actor, a.verdict, read_text(a.evidence_file), task_id=a.task, expected_revision=revision, decision=a.decision, finding_keys=a.finding_keys)
     if a.command == "review-token": return engine.review_token(a.run, task_id=a.task, lens=a.lens, expected_revision=revision)
     if a.command == "review-import": return engine.import_review(a.run, lenses=a.lenses, task_id=a.task, journal=a.journal, search_root=a.search_root, decision=a.decision, finding_keys=a.finding_keys, expected_revision=revision)

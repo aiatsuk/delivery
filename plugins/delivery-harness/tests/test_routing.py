@@ -122,8 +122,9 @@ class ArgsRoutingTests(RunFixture):
         [task] = self.args()["tasks"]
         tiers = w.routing()["tiers"]
         self.assertEqual((2, "sonnet", tiers["2"]["effort"]), (task["chain"][0]["tier"], task["chain"][0]["model"], task["chain"][0]["effort"]))
-        self.assertEqual(tiers["3"]["review_effort"], task["lenses"][0]["effort"])
-        self.assertEqual([("conformance", "opus")], self.lenses(task))
+        self.assertEqual([], task["lenses"], "a task without a risky tag is decided by its gates")
+        [task] = self.args("--lens", "conformance")["tasks"]
+        self.assertEqual([{"key": "conformance", "model": "opus", "effort": tiers["3"]["review_effort"]}], task["lenses"])
 
     def test_a_tier_reviews_at_its_review_effort_and_implements_at_its_effort(self):
         # The implementer levels were measured against reviewers at these levels; a reviewer
@@ -132,19 +133,19 @@ class ArgsRoutingTests(RunFixture):
         self.assertEqual(("high", "xhigh", "medium", "high"), (tiers["2"]["effort"], tiers["2"]["review_effort"],
                                                                tiers["3"]["effort"], tiers["3"]["review_effort"]))
         self.begin(tiered(tier=3, risk=["data"]))
-        [task] = self.args()["tasks"]
+        [task] = self.args("--lens", "conformance")["tasks"]
         self.assertEqual({"tier": 3, "model": "opus", "effort": "medium"}, task["chain"][0])
         self.assertEqual([{"key": "conformance", "model": "opus", "effort": "high"}], task["lenses"][:1])
         self.assertTrue(all("review_effort" not in item for item in [*task["chain"], *task["lenses"]]))
 
     def test_tier_one_work_is_reviewed_at_tier_two_review_effort(self):
         self.begin(tiered(tier=1, reviewer_tier=2))
-        [task] = self.args()["tasks"]
+        [task] = self.args("--lens", "conformance")["tasks"]
         self.assertEqual([{"key": "conformance", "model": "sonnet", "effort": "xhigh"}], task["lenses"])
 
     def test_a_moved_adversary_takes_the_review_effort_of_its_new_tier(self):
         self.begin(tiered(tier=2, reviewer_tier=2, risk=["data"]))
-        [task] = self.args()["tasks"]
+        [task] = self.args("--lens", "conformance")["tasks"]
         self.assertEqual([{"key": "conformance", "model": "sonnet", "effort": "xhigh"},
                           {"key": "adversary", "model": "opus", "effort": "high"}], task["lenses"])
 
@@ -162,25 +163,31 @@ class ArgsRoutingTests(RunFixture):
 
     def test_tier_one_with_a_reviewer_one_tier_up(self):
         self.begin(tiered(tier=1, reviewer_tier=2))
-        [task] = self.args()["tasks"]
+        [task] = self.args("--lens", "conformance")["tasks"]
         self.assertEqual("haiku", task["chain"][0]["model"])
         self.assertEqual([("conformance", "sonnet")], self.lenses(task))
 
-    def test_a_risky_tag_adds_an_adversary_on_another_model(self):
+    def test_a_risky_tag_adds_an_adversary_off_the_implementers_model(self):
         self.begin(tiered(tier=2, risk=["async"]))
         [task] = self.args()["tasks"]
-        self.assertEqual([("conformance", "opus"), ("adversary", "sonnet")], self.lenses(task))
+        # sonnet implements tier 2, so the sonnet adversary moves to the reviewer tier.
+        self.assertEqual([{"key": "adversary", "model": "opus", "effort": "high"}], task["lenses"])
+        self.setUp()
+        self.begin(tiered(tier=3, risk=["async"]))
+        [task] = self.args()["tasks"]
+        # An adversary that names no effort reviews at the review level of the tier that runs its model.
+        self.assertEqual([{"key": "adversary", "model": "sonnet", "effort": "xhigh"}], task["lenses"])
         self.assertEqual(["async"], task["risk"])
 
-    def test_an_adversary_that_would_match_the_reviewer_moves_to_the_top_tier(self):
+    def test_an_adversary_whose_reviewer_tier_runs_the_implementers_model_moves_one_tier_more(self):
         self.begin(tiered(tier=2, reviewer_tier=2, risk=["data"]))
         [task] = self.args()["tasks"]
-        self.assertEqual([("conformance", "sonnet"), ("adversary", "opus")], self.lenses(task))
+        self.assertEqual([("adversary", "opus")], self.lenses(task))
 
     def test_a_security_tag_adds_the_adversary_and_security_lenses(self):
         self.begin(tiered(tier=3, risk=["security"]))
         [task] = self.args()["tasks"]
-        self.assertEqual([("conformance", "opus"), ("adversary", "sonnet"), ("security", "opus")], self.lenses(task))
+        self.assertEqual([("adversary", "sonnet"), ("security", "opus")], self.lenses(task))
 
     def test_security_adds_the_security_lens_once(self):
         self.begin(tiered(tier=3, risk=["security"]))
@@ -189,19 +196,19 @@ class ArgsRoutingTests(RunFixture):
 
     def test_a_selected_model_overrides_every_tier(self):
         self.begin(tiered(tier=1, reviewer_tier=2, risk=["tests"]))
-        [task] = self.args("--model", "opus", "--effort", "high")["tasks"]
+        [task] = self.args("--model", "opus", "--effort", "high", "--lens", "conformance")["tasks"]
         self.assertEqual(("opus", "high", 0), (task["chain"][0]["model"], task["chain"][0]["effort"], task["chain"][0]["tier"]))
         self.assertEqual([("conformance", "opus")], self.lenses(task))
 
     def test_a_selected_review_model_overrides_the_reviewer_tier_only(self):
         self.begin(tiered(tier=2))
-        [task] = self.args("--review-model", "sonnet")["tasks"]
+        [task] = self.args("--review-model", "sonnet", "--lens", "conformance")["tasks"]
         self.assertEqual(("sonnet", [("conformance", "sonnet")]), (task["chain"][0]["model"], self.lenses(task)))
 
     def test_an_untiered_task_keeps_the_configured_model(self):
         self.begin()
         [task] = self.args()["tasks"]
-        self.assertEqual((None, 0, [("conformance", None)]), (task["chain"][0]["model"], task["chain"][0]["tier"], self.lenses(task)))
+        self.assertEqual((None, 0, []), (task["chain"][0]["model"], task["chain"][0]["tier"], self.lenses(task)))
 
     def test_relay_steps_use_the_table_utility_unless_overridden(self):
         self.begin(tiered(tier=2))
@@ -211,10 +218,10 @@ class ArgsRoutingTests(RunFixture):
     def test_a_selected_effort_reaches_the_implementer_and_every_reviewer(self):
         self.begin(tiered(tier=2, risk=["async"]))
         [task] = self.args("--effort", "medium")["tasks"]
-        self.assertEqual(["medium", "medium", "medium"], [task["chain"][0]["effort"]] + [lens["effort"] for lens in task["lenses"]])
+        self.assertEqual(["medium", "medium"], [task["chain"][0]["effort"]] + [lens["effort"] for lens in task["lenses"]])
         [task] = self.args("--review-effort", "high")["tasks"]
         tier_effort = w.routing()["tiers"]["2"]["effort"]
-        self.assertEqual([tier_effort, "high", "high"], [task["chain"][0]["effort"]] + [lens["effort"] for lens in task["lenses"]])
+        self.assertEqual([tier_effort, "high"], [task["chain"][0]["effort"]] + [lens["effort"] for lens in task["lenses"]])
 
     def corrupt(self, **fields):
         run = json.loads((self.root / "run.json").read_text())
@@ -239,9 +246,10 @@ class ArgsRoutingTests(RunFixture):
         self.begin(two_tasks(tier=1, reviewer_tier=2))
         self.assertEqual([("conformance", "opus")], self.integration_lenses())
 
-    def test_integration_adds_an_adversary_when_any_task_was_risky(self):
+    def test_integration_is_one_conformance_review_even_after_risky_tasks(self):
+        # A risky task had its own adversary; the integrated diff gets the one final review.
         self.begin(two_tasks(tier=2, risk=["async"]))
-        self.assertEqual([("conformance", "opus"), ("adversary", "sonnet")], self.integration_lenses())
+        self.assertEqual([("conformance", "opus")], self.integration_lenses())
 
     def test_a_selected_review_model_also_drives_the_integration_review(self):
         self.begin(two_tasks(tier=2, risk=["async"]))
@@ -254,7 +262,7 @@ class ArgsRoutingTests(RunFixture):
             flow = self.args("--review-model", "sonnet", integration=True)
         finally:
             stored.write_text(original)
-        self.assertEqual([("conformance", "sonnet"), ("adversary", "sonnet")],
+        self.assertEqual([("conformance", "sonnet")],
                          [(lens["key"], lens["model"]) for lens in flow["integration"]["lenses"]])
 
     def test_integration_of_an_untiered_plan_keeps_the_configured_model(self):
@@ -284,7 +292,7 @@ class PathTests(RunFixture):
         self.assertEqual(("direct", []), (out["path"], out["reasons"]))
         tiers = w.routing()["tiers"]
         self.assertEqual({"model": "sonnet", "effort": tiers["2"]["effort"]}, out["tasks"][0]["implementer"])
-        self.assertEqual([{"key": "conformance", "model": "opus", "effort": tiers["3"]["review_effort"]}], out["tasks"][0]["reviewers"])
+        self.assertEqual([], out["tasks"][0]["reviewers"], "the gates decide a task without a risky tag")
 
     def test_a_dependency_on_a_verified_task_does_not_link_the_open_ones(self):
         e.set_plan(self.root, two_tasks(depends_on=["value"]))

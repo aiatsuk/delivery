@@ -84,7 +84,11 @@ or since the latest engine observation (the failing report, the after-snapshot o
 gate that started from that baseline, or an abandon). A `--via-workflow` dispatch has no typed
 identity: `task-import` binds the host journal's agent, handle and result, and a
 manual `task-report` is refused for it. Reviews imported with `review-import` bind
-one journal verdict per lens to a token over the current content.
+one journal verdict per lens to a token over the current content. A task without a risky
+tag needs no review of its own: `accept` verifies it on its current, passing gates over the
+reported content and records `gate_verified`; it refuses a risky task (`review_required`) or
+a task with an unanswered FAIL, and rework clears the mark. The integrated review before
+`ready` is then the one independent review of the change.
 A stored handle always requires a host liveness query. Reports bind a dispatch ID,
 not just an actor label. Prior implementation actors remain ineligible to review.
 Dependency receipt changes invalidate consumers; preserve old trees and rebuild

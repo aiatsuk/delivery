@@ -88,7 +88,7 @@ Map every requirement to a task and an integrated case. Serialize shared paths
 or resources. Use tasks small enough to return one testable, independently
 reviewable change. Give each task a `tier` (1: exact reference and a runnable check; 2: a
 clear spec; 3: structural, cross-module or hard) and its `risk` tags; tier 1 takes no
-risky tag and is reviewed one tier up. Do not split one indivisible edit just to use more agents.
+risky tag. Do not split one indivisible edit just to use more agents.
 
 Small: retain the same scope, worktree, test, independent-review and PR rules, but
 do not manufacture a multi-document spec. Explain the bounded assumption and
@@ -111,10 +111,14 @@ JSON, no reusing old approval. Preserve old artifacts and worktrees.
 This skill explicitly delegates bounded implementation and independent review
 when the host supports them. Use the host's actual agent facilities described in
 the host reference, not an untracked shell process or a second competing harness.
-Each task's implementer and reviewers run on its tier's model from `routing.json`
-(1 haiku, 2 sonnet, 3 opus; reviewers at the task tier or above, default 3). The
-coordinator and untiered tasks keep the configured model; a model the user selects
-overrides the tiers.
+Each task's implementer runs on its tier's model and effort from `routing.json`
+(1 haiku, 2 sonnet, 3 opus); pass both on every spawn, since an agent without an
+effort runs at the session's level. The task's gates decide an ordinary task; a task
+with a risky tag also gets an adversary reviewer; the whole change gets one
+independent review of the integrated diff at tier 3. Reviewing every task as well
+nearly doubles the cost for no defect found in the measured runs. The coordinator
+and untiered tasks keep the configured model; a model the user selects overrides
+the tiers.
 Ask once if required capabilities or cost authority are missing.
 
 Choose the path first: `scripts/workflow_steps.py --run ROOT path`. `direct` (a Small
@@ -125,13 +129,14 @@ On a host with a workflow runtime (Claude Code), when `path` says `loop`, run th
 so every step is code and agent identity and results come from the host journal
 instead of typed text (details in the host reference):
 
-- `scripts/workflow_steps.py --run ROOT args [--task T …] --lens conformance
-  [--lens adversary] [--lens security]` prints the loop's arguments (a risky tag adds
-  adversary, `security` adds security; `--lens` adds more).
+- `scripts/workflow_steps.py --run ROOT args [--task T …]` prints the loop's
+  arguments (no lens for an ordinary task, the adversary for a risky tag, `security`
+  for that tag; `--lens` adds more).
 - Launch the `orchestrate-execute` workflow with that object as `args`. Per task it
   prepares, registers each dispatch, imports each result, runs the planned gates,
-  records rework, issues review tokens and imports the verdicts through the
-  engine. The engine's budgets decide; a refusal ends the task BLOCKED with its reason.
+  records rework, issues review tokens and imports the verdicts of risky tasks, and
+  has the engine verify the others on their gates (`accept`). The engine's budgets
+  decide; a refusal ends the task BLOCKED with its reason.
 - Cost: relay steps (prepare, dispatch, collect, gate, review open/close, finish) only run one
   engine command and return its JSON, so `args` defaults them to `haiku` at `low` effort
   (`--utility-model`, `--utility-effort` override). Implementers and review lenses follow the task
@@ -139,8 +144,8 @@ instead of typed text (details in the host reference):
   `--model/--effort` set one model for all of them, `--review-model/--review-effort`
   for the reviewers only. Start the coordinator from a fresh or compacted context
   (under about 200k tokens) before launching a loop: every coordinator turn re-reads it.
-- After `integrate` and the integrated gates, `args --integration` runs the
-  integrated review the same way. Read `status` after every loop; never redo a
+- After `integrate` and the integrated gates, `args --integration` runs the one
+  independent review of the integrated diff the same way. Read `status` after every loop; never redo a
   step the loop recorded.
 
 On the `direct` path, or a host without a workflow runtime, for each dependency-ready task:
@@ -157,9 +162,12 @@ On the `direct` path, or a host without a workflow runtime, for each dependency-
 5. Run all planned task `gate` commands. For external/destructive gates, obtain
    exact target authorization first. A successful command that changed source is
    not a passing gate. Save logs outside every checkout.
-6. Request a separate real read-only reviewer. It reruns gates as appropriate and
-   reviews the actual diff, acceptance, risk and evidence. Register its PASS/FAIL
-   with `review --task …`; it must never be any current or prior implementer.
+6. Without a risky tag, `accept --task …` once every planned gate passed: the
+   engine verifies the task on its gates. With one, request a separate real
+   read-only reviewer that tries to break the change; it reruns gates as
+   appropriate and reviews the actual diff, acceptance, risk and evidence. Register
+   its PASS/FAIL with `review --task …`; it must never be any current or prior
+   implementer.
 7. On failure, return concrete findings to the owning task with a decision and
    finding keys (`file|kind`): `code-fix` uses the two implementer rework rounds;
    `test-plan` and `environment` have their own two, since the implementer is not
@@ -175,7 +183,7 @@ You remain responsible for the whole request; a worker's PASS is not completion.
 
 ## 4. Integrate and verify actual behavior
 
-`integrate` applies only hash-locked reviewed patches into a separate integration
+`integrate` applies only hash-locked verified patches into a separate integration
 worktree. It preflights the whole patch set before modifying that checkout. A
 dependency patch is a prerequisite, not a reason to discard unrelated integration
 changes. Never use whole-tree equality to delete a task tree after combined work.
