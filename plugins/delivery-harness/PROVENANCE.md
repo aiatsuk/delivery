@@ -11,7 +11,7 @@ See NOTICE.md for ownership and licensing boundaries; no blanket license is asse
 | spec-driven-development | 1.0.1 (e9c04b6ce01e855f808af3faadfc1cb36776270a) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
 | product-driven-development | 0.5.0 (ebe92fbdda305fbf117badb16fecff233d5de287) | Markdown model and bounded session evidence helper/tests; provenance below |
 | ai-factory | 1.0.2 (ba64c6220167364e4c1f8d209e9ed77f12f57968) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
-| orchestrate | 0.10.0 (680f96d7cf5a442ae502236d6a776c21145ce700) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
+| orchestrate | 0.11.0 (d4ec37fa50822200f5200310300493f5403efe7b) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
 | platform-change-flow | repository/local skill inspected September 13, 2026 | Fresh main, new worktrees/branches, reviewed PR/rebase merge and conservative cleanup |
 
 No license file was present in the inspected spec/product/factory repositories. No
@@ -22,7 +22,7 @@ Names here identify source workflows and supported hosts, not repository authors
 
 The public spec/product/factory pins match the source skill trees previously used
 for the integration byte-for-byte. Orchestrate is selectively reviewed through
-0.10.0 as described below. Source pins alone do not replace runtime implementations
+0.11.0 as described below. Source pins alone do not replace runtime implementations
 or imply adoption of later upstream updates.
 
 ## Specification engine bundle (spec-driven-development 1.0.0)
@@ -234,3 +234,15 @@ key. Not adopted, because they are orchestrate-side: the orchestrator inheriting
 (Delivery's coordinator already inherits it), the top rung above tier 3 (the authority loop runs one
 step per task and the engine decides rework), and the process-table fix in `run_workflow.js`, a runner
 Delivery does not ship.
+
+Delivery 1.8.0 pins orchestrate 0.11.0 (d4ec37f) and follows its "review once, at the end" change.
+The shipped loop is the upstream 0.11.0 file: a task without lenses goes from a green gate straight to
+the authority's `finish`, and the tie-break reviewer is gone. `workflow_steps.py` gives a task no lens
+unless it carries a risky tag (`routing.json` `risky_tags`), which adds the adversary at the review
+effort of the tier that runs its model (`adversary_lens`, mirroring `plan.py`), or the user names one
+(`--lens`). The engine gains `accept`: it verifies a task without a risky tag on its current, passing
+gates and records `gate_verified` instead of a review, and refuses a risky task (`review_required`),
+a task with an unanswered FAIL, or one whose gates or report are not current. `finish` calls it for a
+REPORTED task with no review. The one independent review stays where the engine already required it:
+the integrated review before `ready`, now at tier 3's review lens. Not adopted: orchestrate's
+`final-review.md` file, since the engine records the integrated review itself.

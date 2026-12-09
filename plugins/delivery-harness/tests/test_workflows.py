@@ -74,9 +74,49 @@ class LoopTests(RunFixture):
         self.assertEqual((["value.txt"], None, ["conformance", "adversary"]), (task["scope"], task["chain"][0]["model"], [l["key"] for l in task["lenses"]]))
         self.assertEqual(["dispatch_id", "summary", "tests", "limitations", "tree"], flow["schemas"]["report"]["required"])
 
+    def test_a_task_without_a_risky_tag_is_verified_on_its_gates_without_a_review(self):
+        self.begin()
+        flow = self.steps("args")
+        self.assertEqual([], flow["tasks"][0]["lenses"])
+        out = self.loop(flow, {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]})
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0", "finish:value"], self.labels(out))
+        result = self.result(out)
+        self.assertEqual(("PASS", 0), (result["status"], result["rounds"]), result.get("reason"))
+        run = e.load(self.root)
+        owner = run["tasks"]["value"]
+        self.assertEqual("VERIFIED", owner["status"])
+        self.assertEqual(result["patch"], owner["patch"]["path"])
+        self.assertEqual(run["plan_hash"], owner["gate_verified"]["plan_hash"])
+        self.assertEqual([], [review for review in run.get("reviews", []) if review.get("task") == "value"])
+
+    def test_a_risky_task_gets_an_adversary_review_and_is_verified_by_it(self):
+        value = plan()
+        value["tasks"][0]["risk"] = ["data"]
+        self.begin(value)
+        flow = self.steps("args")
+        self.assertEqual(["adversary"], [lens["key"] for lens in flow["tasks"][0]["lenses"]])
+        out = self.loop(flow, {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]})
+        self.assertIn("review:value:r0:adversary", self.labels(out))
+        self.assertEqual("PASS", self.result(out)["status"], self.result(out).get("reason"))
+        run = e.load(self.root)
+        self.assertEqual(("VERIFIED", None), (run["tasks"]["value"]["status"], run["tasks"]["value"].get("gate_verified")))
+        self.assertEqual(("value", "PASS"), (run["reviews"][-1]["task"], run["reviews"][-1]["verdict"]))
+
+    def test_a_risky_task_whose_args_lost_its_review_is_blocked_at_finish(self):
+        value = plan()
+        value["tasks"][0]["risk"] = ["data"]
+        self.begin(value)
+        flow = self.steps("args")
+        flow["tasks"][0]["lenses"] = []
+        out = self.loop(flow, {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]})
+        result = self.result(out)
+        self.assertEqual("BLOCKED", result["status"])
+        self.assertIn("review_required", result["reason"])
+        self.assertEqual("REPORTED", e.load(self.root)["tasks"]["value"]["status"])
+
     def test_a_task_runs_from_prepare_to_verified_with_journal_provenance(self):
         self.begin()
-        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]})
+        out = self.loop(self.steps("args", "--lens", "conformance"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]})
         self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0",
                           "review-open:value:r0", "review:value:r0:conformance", "review-close:value:r0", "finish:value"], self.labels(out))
         result = self.result(out)
@@ -103,7 +143,7 @@ class LoopTests(RunFixture):
     def test_a_review_fail_goes_back_through_the_engine(self):
         self.begin()
         defect = {"file": "value.txt", "line": 1, "kind": "behavior", "severity": "major", "summary": "Missing edge case.", "scenario": "Synthetic."}
-        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}],
+        out = self.loop(self.steps("args", "--lens", "conformance"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}],
                                              "review:value:r0:conformance": [{"verdict": "FAIL", "defects": [defect]}],
                                              "rework:value:L0r1": [{"write": {"value.txt": "after\n", "extra.txt": "x\n"}}]})
         # The rework staged a file outside the owned paths: the engine refuses the import and ends that dispatch.
@@ -196,7 +236,7 @@ class LoopTests(RunFixture):
         prep = self.steps("prepare", "--task", "value")
         self.assertEqual((0, "gate", before["path"], before["base_sha"]), (prep["exit_code"], prep["resume_at"], prep["worktree"], prep["head"]))
         self.assertEqual(revision, e.load(self.root)["revision"], "preparing a resume must not change the run")
-        out = self.loop(self.steps("args"), run_id="wf_loop-0002")
+        out = self.loop(self.steps("args", "--lens", "conformance"), run_id="wf_loop-0002")
         self.assertEqual(["prepare:value", "gate:value:L0r0", "review-open:value:r0", "review:value:r0:conformance",
                           "review-close:value:r0", "finish:value"], self.labels(out))
         result = self.result(out)
@@ -275,7 +315,7 @@ class LoopTests(RunFixture):
         self.begin()
         defect = {"file": "value.txt", "line": 1, "kind": "behavior", "severity": "major", "summary": "Missing edge case.", "scenario": "Synthetic."}
         # The reviewer returned a FAIL, then the loop stopped before review-close imported it.
-        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}],
+        out = self.loop(self.steps("args", "--lens", "conformance"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}],
                                              "review:value:r0:conformance": [{"verdict": "FAIL", "defects": [defect]}],
                                              "review-close:value:r0": [None]})
         self.assertEqual("BLOCKED", self.result(out)["status"])
@@ -293,7 +333,7 @@ class LoopTests(RunFixture):
     def test_a_reported_task_is_refused_while_a_journal_with_its_verdict_is_unreadable(self):
         self.begin()
         defect = {"file": "value.txt", "line": 1, "kind": "behavior", "severity": "major", "summary": "Missing edge case.", "scenario": "Synthetic."}
-        self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}],
+        self.loop(self.steps("args", "--lens", "conformance"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}],
                                        "review:value:r0:conformance": [{"verdict": "FAIL", "defects": [defect]}],
                                        "review-close:value:r0": [None]})
         self.assertEqual("REPORTED", e.load(self.root)["tasks"]["value"]["status"])

@@ -1,5 +1,28 @@
 # Changes
 
+## 1.8.0
+
+Orchestrate 0.11.0: gates decide each task, one review of the integrated diff, effort on every spawn.
+
+- Pin orchestrate 0.11.0 (d4ec37f); the shipped loop is the upstream 0.11.0 file
+  (`SCRIPT_VERSION` 0.11.0). Saved copies of the loop must be refreshed, since the loop
+  refuses arguments of another version.
+- A task without a risky tag gets no per-task review. The new engine command `accept`
+  verifies it on its current, passing gates (`gate_verified` on the task) and refuses a
+  risky task (`review_required`), an unanswered FAIL, stale gates or a stale report.
+  The loop's `finish` and the direct path both use it.
+- A risky task keeps one adversary review, at the review effort of the tier that runs its
+  model; `security` also adds the security lens. `--lens` still adds lenses by name.
+  With no conformance reviewer left to move away from, the adversary now moves off the
+  implementer's model, as in orchestrate: a risky tier 2 task (sonnet) gets an opus
+  adversary at high, where 1.7.0 gave it a sonnet one.
+- The integrated review no longer adds an adversary when a task was risky; that task had
+  its own adversary review.
+- The integrated review, which `ready` already required, is the one independent review
+  of the whole change, at tier 3's review lens.
+- `SKILL.md` and `references/host-execution.md` tell Claude Code to pass `effort` with
+  `model` on every spawn.
+
 ## 1.7.0
 
 Orchestrate 0.10.0: tier 2 and tier 3 implementers one effort level lower, reviewers where they were.
