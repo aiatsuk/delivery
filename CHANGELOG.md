@@ -1,5 +1,24 @@
 # Changes
 
+## 1.9.0
+
+Upstream sync: orchestrate 0.12.0, spec-driven-development 1.1.2, AI Factory 1.1.0.
+
+- Pin orchestrate 0.12.0 (050232f); the shipped loop is the upstream 0.12.0 file
+  (`SCRIPT_VERSION` 0.12.0). Saved copies of the loop must be refreshed, since the loop
+  refuses arguments of another version. Upstream now chooses a risky task's adversary again
+  at every tier it escalates to. Here a task runs one step with the task's lenses, and the
+  same rule already holds: the loop arguments are built from the plan's current tier on every
+  call, so a plan revised to another tier gets an adversary off that tier's implementer model.
+  A new routing test checks it for every tier and reviewer tier.
+- Pin spec-driven-development 1.1.2 (5e6f35b). The spec template's requirement line no longer
+  uses a capitalized `MUST` (`internal/spec/assets/spec.template.md` equals the upstream file).
+  The engine, references and engine tests are unchanged upstream.
+- Pin AI Factory 1.1.0 (b1af15e). Its "check quality once, on the final result" change already
+  matches this bundle's rules since 1.8.0, and so do its `needs human` route for a finding
+  without a failing case and its owner approval for high-risk areas (the `human` decision and
+  critical-area escalation). No factory text is vendored, so nothing else changes.
+
 ## 1.8.0
 
 Orchestrate 0.11.0: gates decide each task, one review of the integrated diff, effort on every spawn.

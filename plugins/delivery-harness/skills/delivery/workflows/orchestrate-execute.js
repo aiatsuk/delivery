@@ -26,7 +26,7 @@ export const meta = {
 
 // Kept equal to the skill version by tests/test_version.py; a saved copy that install.sh did not
 // refresh refuses args produced by another version of plan.py.
-const SCRIPT_VERSION = '0.11.0'
+const SCRIPT_VERSION = '0.12.0'
 
 const A = args
 if (!A || typeof A !== 'object' || !Array.isArray(A.tasks) || !A.schemas || !(A.scripts || A.authority)) {
@@ -239,13 +239,18 @@ function reviewPrompt(t, lens, report, previousDefects, tree, token) {
 }
 
 // Every lens reviews the same staged tree in parallel; any FAIL sends its defects to rework.
+// The reviewers of one chain step: its own lenses (plan.py chooses a risky task's adversary again for
+// every tier, so an escalated step is never reviewed by its implementer's model), else the task's.
+const lensesAt = (t, level) => (t.chain[level] && Array.isArray(t.chain[level].lenses) ? t.chain[level].lenses : t.lenses)
+
 async function review(t, level, round, report, previousDefects, tree) {
-  const verdicts = await parallel(t.lenses.map(lens => () => agent(reviewPrompt(t, lens, report, previousDefects, tree), {
+  const lenses = lensesAt(t, level)
+  const verdicts = await parallel(lenses.map(lens => () => agent(reviewPrompt(t, lens, report, previousDefects, tree), {
     label: `review:${t.id}:${lens.key}:L${level}r${round}`, phase: 'Review', ...typeOf('reviewer'), ...pick(lens),
     schema: A.schemas.verdict,
   })))
   if (verdicts.some(v => !v)) return null
-  const reviews = verdicts.map((v, i) => ({ lens: t.lenses[i].key, model: t.lenses[i].model, verdict: v.verdict, defects: v.defects.length }))
+  const reviews = verdicts.map((v, i) => ({ lens: lenses[i].key, model: lenses[i].model, verdict: v.verdict, defects: v.defects.length }))
   const failing = verdicts.filter(v => v.verdict === 'FAIL')
   let defects = failing.flatMap(v => v.defects)
   if (failing.length && !defects.length) {
@@ -296,7 +301,7 @@ async function runTask(t, dependencies) {
       let reviews = []
       if (!defects.length) {
         // A task without lenses passes on its green gate; a risky task also needs its reviewers' PASS.
-        const verdict = t.lenses.length
+        const verdict = lensesAt(t, level).length
           ? await review(t, level, round, report, previous, gate.tree)
           : { pass: true, reviews: [], defects: [] }
         if (!verdict) return outcome('BLOCKED', 'a reviewer returned no result', { history })

@@ -8,10 +8,10 @@ See NOTICE.md for ownership and licensing boundaries; no blanket license is asse
 
 | Source | Version inspected | What is retained |
 | --- | --- | --- |
-| spec-driven-development | 1.0.1 (e9c04b6ce01e855f808af3faadfc1cb36776270a) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
+| spec-driven-development | 1.1.2 (5e6f35b6d02c68fdc00660806840496a73239538) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
 | product-driven-development | 0.5.0 (ebe92fbdda305fbf117badb16fecff233d5de287) | Markdown model and bounded session evidence helper/tests; provenance below |
-| ai-factory | 1.0.2 (ba64c6220167364e4c1f8d209e9ed77f12f57968) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
-| orchestrate | 0.11.0 (d4ec37fa50822200f5200310300493f5403efe7b) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
+| ai-factory | 1.1.0 (b1af15e1a89a19a8d2335fd2f7777908daea5b1b) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
+| orchestrate | 0.12.0 (050232f19164442cba2cb9d364f1f84dac9fb29a) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
 | platform-change-flow | repository/local skill inspected September 13, 2026 | Fresh main, new worktrees/branches, reviewed PR/rebase merge and conservative cleanup |
 
 No license file was present in the inspected spec/product/factory repositories. No
@@ -22,7 +22,7 @@ Names here identify source workflows and supported hosts, not repository authors
 
 The public spec/product/factory pins match the source skill trees previously used
 for the integration byte-for-byte. Orchestrate is selectively reviewed through
-0.11.0 as described below. Source pins alone do not replace runtime implementations
+0.12.0 as described below. Source pins alone do not replace runtime implementations
 or imply adoption of later upstream updates.
 
 ## Specification engine bundle (spec-driven-development 1.0.0)
@@ -246,3 +246,29 @@ a task with an unanswered FAIL, or one whose gates or report are not current. `f
 REPORTED task with no review. The one independent review stays where the engine already required it:
 the integrated review before `ready`, now at tier 3's review lens. Not adopted: orchestrate's
 `final-review.md` file, since the engine records the integrated review itself.
+
+## Upstream sync (1.9.0)
+
+- Orchestrate 0.12.0 (050232f) chooses a risky task's adversary again for every tier it escalates
+  to: `plan.py` gives each chain step its own `lenses` and the loop reviews a step with them, falling
+  back to the task's `lenses`. The shipped `workflows/orchestrate-execute.js` is the pinned upstream
+  file byte for byte (`SCRIPT_VERSION` 0.12.0). Under this engine the loop runs one step per task with
+  the task's `lenses`, so its behaviour here is unchanged; the same rule already holds because
+  `workflow_steps.py args` builds the lenses from the plan's current tier on every call, and a plan
+  revised to another tier gets an adversary away from that tier's implementer model (tested in
+  `tests/test_routing.py`).
+- Spec-driven-development 1.1.2 (5e6f35b) rewrites its `SKILL.md` around goals and done criteria,
+  lets `agent_check.py` accept `model` and `effort`, and drops the capitalized `MUST` from the
+  requirement line of `assets/spec.template.md`. The template change is adopted
+  (`internal/spec/assets/spec.template.md` now equals the upstream file); the skill entrypoint and
+  `agent_check.py` are not bundled, and `spec_flow.py`, the references and the engine tests are
+  unchanged upstream.
+- AI Factory 1.1.0 (b1af15e) checks quality once, on the final result, and drops the review passes
+  between stages. No factory text is vendored here, and the factory-derived rules already match it
+  since 1.8.0: a task's gates (and an adversary for risky work) decide each task, a `code-fix`
+  decision goes back through rework and the gates, and the integrated review before `ready` is the
+  one independent review. Two smaller 1.1.0 rules also have counterparts already: a blocking or
+  major finding without a failing case goes to the owner (`needs human`), as this engine's `human`
+  finding decision and `authorize --scope decision` do, and owner approval for protected or
+  high-risk areas returns to the Technical Gate, as critical-area escalation does here. Nothing
+  changes in this bundle.

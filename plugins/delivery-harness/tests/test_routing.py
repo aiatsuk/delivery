@@ -179,6 +179,28 @@ class ArgsRoutingTests(RunFixture):
         self.assertEqual([{"key": "adversary", "model": "sonnet", "effort": "xhigh"}], task["lenses"])
         self.assertEqual(["async"], task["risk"])
 
+    def test_a_tier_change_chooses_the_adversary_again_off_the_new_implementers_model(self):
+        # The loop arguments are built from the plan's current tier on every call, so a plan revised
+        # to another tier gets an adversary chosen for that tier, never the implementer's model.
+        self.begin(tiered(tier=2, risk=["async"]))
+        [task] = self.args()["tasks"]
+        self.assertEqual(("sonnet", [("adversary", "opus")]), (task["chain"][0]["model"], self.lenses(task)))
+        e.revise(self.root, "move the task to tier 3")
+        e.set_plan(self.root, tiered(tier=3, risk=["async"]))
+        e.authorize(self.root, "implement", "fixture-user", "Synthetic unit fixture authority, not a real approval.")
+        e.start(self.root, within_request=True)
+        [task] = self.args()["tasks"]
+        self.assertEqual(("opus", [("adversary", "sonnet")]), (task["chain"][0]["model"], self.lenses(task)))
+        # Every tier and reviewer tier a stored plan can hold keeps the adversary off the implementer.
+        for tier, reviewer in ((3, None), (3, 3), (2, 2), (2, 3)):
+            with self.subTest(tier=tier, reviewer_tier=reviewer):
+                self.corrupt(tier=tier, reviewer_tier=reviewer)
+                [task] = self.args()["tasks"]
+                [(key, model)] = self.lenses(task)
+                self.assertEqual("adversary", key)
+                self.assertNotEqual(task["chain"][0]["model"], model)
+                self.assertEqual({3: "sonnet", 2: "opus"}[tier], model)
+
     def test_an_adversary_whose_reviewer_tier_runs_the_implementers_model_moves_one_tier_more(self):
         self.begin(tiered(tier=2, reviewer_tier=2, risk=["data"]))
         [task] = self.args()["tasks"]

@@ -1,0 +1,39 @@
+{
+  "source_revision": "050232f19164442cba2cb9d364f1f84dac9fb29a",
+  "disposition": "integrated",
+  "rationale": "Pin moved from 0.11.0 (d4ec37f) to 050232f, the head of the orchestrate 0.12.0 pull request (not yet merged or tagged; the pin moves to the merged commit if its SHA changes). 0.12.0 chooses a risky task's adversary again at every escalation tier: plan.py gives each chain step its own lenses and the loop reviews a step with them, falling back to the task's lenses. The shipped loop is the pinned file byte for byte (SCRIPT_VERSION 0.12.0); routing.json is unchanged. Under this engine the loop runs the authority path with a one-step chain and the task's lenses, so behaviour is unchanged; workflow_steps.py builds the lenses from the plan's current tier on every call, so a revised tier gets an adversary off the new implementer's model (new test in tests/test_routing.py through revise).",
+  "reviewer": "Independent read-only reviewer agent that did not write the change, on December 10, 2026, reviewing the uncommitted 1.9.0 content before this record: VERDICT FAIL with one low documentation defect, the plug-in README still naming orchestrate 0.11.0, fixed before this record. It checked the shipped loop byte for byte against upstream 050232f, the orchestrate range d4ec37f..050232f (routing.json unchanged), that Delivery's args use the authority path with the task's lenses, the spec-driven-development range e9c04b6..5e6f35b against every kept file, the version files, CHANGELOG and PROVENANCE, and with a scratch test outside the repository the real revise path from tier 2 (opus adversary) to tier 3 (sonnet adversary). Its notes were applied: the factory record and PROVENANCE name the needs-human and high-risk approval counterparts, and the new routing test goes through revise. Review prose does not authenticate identity.",
+  "upstream_paths": [
+    "skill/workflows/orchestrate-execute.js",
+    "skill/scripts/plan.py",
+    "skill/routing.json"
+  ],
+  "integration_paths": [
+    "plugins/delivery-harness/PROVENANCE.md",
+    "plugins/delivery-harness/README.md",
+    "plugins/delivery-harness/scripts/validate_bundle.py",
+    "plugins/delivery-harness/skills/delivery/SKILL.md",
+    "plugins/delivery-harness/skills/delivery/references/analyzer-checks.md",
+    "plugins/delivery-harness/skills/delivery/references/host-execution.md",
+    "plugins/delivery-harness/skills/delivery/references/run-contract.md",
+    "plugins/delivery-harness/skills/delivery/scripts/analyzer_delta.py",
+    "plugins/delivery-harness/skills/delivery/scripts/delivery.py",
+    "plugins/delivery-harness/skills/delivery/scripts/gate_jobs.py",
+    "plugins/delivery-harness/skills/delivery/scripts/git_ops.py",
+    "plugins/delivery-harness/skills/delivery/scripts/run_engine.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_journal.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_steps.py",
+    "plugins/delivery-harness/skills/delivery/workflows/orchestrate-execute.js",
+    "plugins/delivery-harness/tests/test_execution_control.py",
+    "plugins/delivery-harness/tests/test_gate_jobs.py",
+    "plugins/delivery-harness/tests/test_git_ops.py",
+    "plugins/delivery-harness/tests/test_orchestrate_update.py",
+    "plugins/delivery-harness/tests/test_publisher.py",
+    "plugins/delivery-harness/tests/test_run_engine.py",
+    "plugins/delivery-harness/tests/test_workflows.py",
+    "plugins/delivery-harness/tests/workflow_harness.js",
+    "plugins/delivery-harness/skills/delivery/routing.json",
+    "plugins/delivery-harness/tests/test_routing.py"
+  ],
+  "tests": "On December 10, 2026 with the pins factory b1af15e, spec-driven-development 5e6f35b, orchestrate 050232f and product-driven-development ebe92fb and the 1.9.0 content: make test, tools 33 tests OK and the plug-in catalog 599 tests OK in 2008 s, including tests/test_workflows.py (the shipped loop equal to the pinned file), tests/test_routing.py (37, the new tier-change test through revise rerun OK after its rewrite) and tests/spec. This record does not authenticate test execution."
+}
