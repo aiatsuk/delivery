@@ -4,7 +4,7 @@
 
 ### Requirement: <CAP>-001 — <Observable behavior>
 
-The system MUST <normative observable behavior and boundary>.
+The system <observable behavior it guarantees, and its boundary>.
 
 #### Scenario: <CAP>-001-S01 — <Scenario name>
 

@@ -1,0 +1,25 @@
+{
+  "source_revision": "b1af15e1a89a19a8d2335fd2f7777908daea5b1b",
+  "disposition": "integrated",
+  "rationale": "Pin moved from 1.0.2 (ba64c62) to 1.1.0 (b1af15e). Factory 1.1.0 checks quality once, on the final result, drops the review passes between stages, sends a blocking or major finding without a failing case to the owner (needs human) and restores owner approval for protected or high-risk areas at the Technical Gate. No factory text is vendored; the factory-derived rules already match since Delivery 1.8.0 (task gates and an adversary for risky work decide a task, code-fix goes back through rework and the gates, the integrated review before ready is the one independent review, the human finding decision with authorize --scope decision, and critical-area escalation). PROVENANCE.md and CHANGELOG.md record this; no other file changes for this source.",
+  "reviewer": "Independent read-only reviewer agent that did not write the change, on December 10, 2026, reviewing the uncommitted 1.9.0 content before this record: VERDICT FAIL with one low documentation defect, the plug-in README still naming orchestrate 0.11.0, fixed before this record. It checked the shipped loop byte for byte against upstream 050232f, the orchestrate range d4ec37f..050232f (routing.json unchanged), that Delivery's args use the authority path with the task's lenses, the spec-driven-development range e9c04b6..5e6f35b against every kept file, the version files, CHANGELOG and PROVENANCE, and with a scratch test outside the repository the real revise path from tier 2 (opus adversary) to tier 3 (sonnet adversary). Its notes were applied: the factory record and PROVENANCE name the needs-human and high-risk approval counterparts, and the new routing test goes through revise. Review prose does not authenticate identity.",
+  "upstream_paths": [
+    "skills/ai-factory/SKILL.md",
+    "skills/factory-small/SKILL.md",
+    "skills/factory-gates/SKILL.md",
+    "skills/factory-qa-loop/SKILL.md",
+    "skills/factory-critic/SKILL.md"
+  ],
+  "integration_paths": [
+    "plugins/delivery-harness/PROVENANCE.md",
+    "plugins/delivery-harness/skills/delivery/SKILL.md",
+    "plugins/delivery-harness/skills/delivery/references/host-execution.md",
+    "plugins/delivery-harness/skills/delivery/references/run-contract.md",
+    "plugins/delivery-harness/skills/delivery/scripts/delivery.py",
+    "plugins/delivery-harness/skills/delivery/scripts/run_engine.py",
+    "plugins/delivery-harness/tests/test_execution_control.py",
+    "plugins/delivery-harness/tests/test_run_adversarial.py",
+    "plugins/delivery-harness/tests/test_run_engine.py"
+  ],
+  "tests": "On December 10, 2026 with the pins factory b1af15e, spec-driven-development 5e6f35b, orchestrate 050232f and product-driven-development ebe92fb and the 1.9.0 content: make test, tools 33 tests OK and the plug-in catalog 599 tests OK in 2008 s, including tests/test_workflows.py (the shipped loop equal to the pinned file), tests/test_routing.py (37, the new tier-change test through revise rerun OK after its rewrite) and tests/spec. This record does not authenticate test execution."
+}
