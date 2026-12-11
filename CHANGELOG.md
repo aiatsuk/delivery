@@ -4,7 +4,7 @@
 
 Upstream sync: orchestrate 0.12.0, spec-driven-development 1.1.2, AI Factory 1.1.0.
 
-- Pin orchestrate 0.12.0 (050232f); the shipped loop is the upstream 0.12.0 file
+- Pin orchestrate 0.12.0 (307c23f, tag v0.12.0); the shipped loop is the upstream 0.12.0 file
   (`SCRIPT_VERSION` 0.12.0). Saved copies of the loop must be refreshed, since the loop
   refuses arguments of another version. Upstream now chooses a risky task's adversary again
   at every tier it escalates to. Here a task runs one step with the task's lenses, and the

@@ -4,7 +4,7 @@
     "factory": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "328025726823789d1e79dc9cdb6dcec836ef63f146bed7b79ea425dde9ce8b79",
+        "plugins/delivery-harness/PROVENANCE.md": "882fd534cd8e4177a56535e4d1996d5e8e74ed35dd3ab39eac319baecf8eadff",
         "plugins/delivery-harness/skills/delivery/SKILL.md": "97bf988227f48c432dfd193ee42d3cd4a31dc6b5d475026077cc8e867e01d04c",
         "plugins/delivery-harness/skills/delivery/references/host-execution.md": "9121baad636e703ad828494680a0b83065966e072484c1e6565aad3e8b15610a",
         "plugins/delivery-harness/skills/delivery/references/run-contract.md": "d8566c0834c19f67e051aa7be1dce14ba7ab26d5d78a3705bbc032f387b5d152",
@@ -21,7 +21,7 @@
     "orchestrate": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "328025726823789d1e79dc9cdb6dcec836ef63f146bed7b79ea425dde9ce8b79",
+        "plugins/delivery-harness/PROVENANCE.md": "882fd534cd8e4177a56535e4d1996d5e8e74ed35dd3ab39eac319baecf8eadff",
         "plugins/delivery-harness/README.md": "f947801d11fb89e1f3e2e840a73f59693d360f5951ce6cdfec0ba94c0aaa040a",
         "plugins/delivery-harness/scripts/validate_bundle.py": "a80443cc94ddda5931d0637d4b1459f1186d3d35cee3d40d3463fe8cf80812d7",
         "plugins/delivery-harness/skills/delivery/SKILL.md": "97bf988227f48c432dfd193ee42d3cd4a31dc6b5d475026077cc8e867e01d04c",
@@ -48,13 +48,13 @@
         "plugins/delivery-harness/tests/workflow_harness.js": "a157411cb5ca81e001a764ff0507fc3641500e52023c84dca49778d514028769"
       },
       "review_file": "docs/integrations/orchestrate/1.9.0-release.json",
-      "review_sha256": "7d3fc2e37393b3e22da9e44cac81a2da2867ee1b004ef09703f174500bc7a38d",
-      "reviewed_revision": "050232f19164442cba2cb9d364f1f84dac9fb29a"
+      "review_sha256": "86cd17bc0197cb2a275a4f3cc1fa148b17ea5981268e52877bc0146a50ecd21d",
+      "reviewed_revision": "307c23fb09cb1fd345f676bea7b48bc6d24ce0d0"
     },
     "product-driven-development": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "328025726823789d1e79dc9cdb6dcec836ef63f146bed7b79ea425dde9ce8b79",
+        "plugins/delivery-harness/PROVENANCE.md": "882fd534cd8e4177a56535e4d1996d5e8e74ed35dd3ab39eac319baecf8eadff",
         "plugins/delivery-harness/skills/delivery/internal/product/README.md": "730caee2b98fddf70246d8641315d65b5d94560d85c3d244556d93fa83aaa9aa",
         "plugins/delivery-harness/skills/delivery/internal/product/references/artifacts.md": "994d6e710fe7ab2a8f4a10516a02f5dbe3abc7b1f9b8337cea2c693960c5823b",
         "plugins/delivery-harness/skills/delivery/internal/product/references/session-evidence.md": "2b023d26a706cfcf0c1777f231baffbdf1764379f5e6a62f19a0b3f1715002ba",
@@ -70,7 +70,7 @@
     "spec-driven-development": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "328025726823789d1e79dc9cdb6dcec836ef63f146bed7b79ea425dde9ce8b79",
+        "plugins/delivery-harness/PROVENANCE.md": "882fd534cd8e4177a56535e4d1996d5e8e74ed35dd3ab39eac319baecf8eadff",
         "plugins/delivery-harness/README.md": "f947801d11fb89e1f3e2e840a73f59693d360f5951ce6cdfec0ba94c0aaa040a",
         "plugins/delivery-harness/skills/delivery/internal/spec/assets/case-review.template.md": "dfa3f107b6123f2dc5af31d378cbf2f67bda80a37120d5460d5dbd2b5120a16a",
         "plugins/delivery-harness/skills/delivery/internal/spec/assets/check-source.template.md": "9f7554ffcaaccf2f087276aceabe69794e4fdd881635e7576a065aa90af2f31b",

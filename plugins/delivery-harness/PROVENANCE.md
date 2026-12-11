@@ -11,7 +11,7 @@ See NOTICE.md for ownership and licensing boundaries; no blanket license is asse
 | spec-driven-development | 1.1.2 (5e6f35b6d02c68fdc00660806840496a73239538) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
 | product-driven-development | 0.5.0 (ebe92fbdda305fbf117badb16fecff233d5de287) | Markdown model and bounded session evidence helper/tests; provenance below |
 | ai-factory | 1.1.0 (b1af15e1a89a19a8d2335fd2f7777908daea5b1b) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
-| orchestrate | 0.12.0 (050232f19164442cba2cb9d364f1f84dac9fb29a) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
+| orchestrate | 0.12.0 (307c23fb09cb1fd345f676bea7b48bc6d24ce0d0) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
 | platform-change-flow | repository/local skill inspected September 13, 2026 | Fresh main, new worktrees/branches, reviewed PR/rebase merge and conservative cleanup |
 
 No license file was present in the inspected spec/product/factory repositories. No
@@ -249,7 +249,7 @@ the integrated review before `ready`, now at tier 3's review lens. Not adopted: 
 
 ## Upstream sync (1.9.0)
 
-- Orchestrate 0.12.0 (050232f) chooses a risky task's adversary again for every tier it escalates
+- Orchestrate 0.12.0 (307c23f) chooses a risky task's adversary again for every tier it escalates
   to: `plan.py` gives each chain step its own `lenses` and the loop reviews a step with them, falling
   back to the task's `lenses`. The shipped `workflows/orchestrate-execute.js` is the pinned upstream
   file byte for byte (`SCRIPT_VERSION` 0.12.0). Under this engine the loop runs one step per task with
