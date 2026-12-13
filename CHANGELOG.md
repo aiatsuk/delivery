@@ -1,5 +1,29 @@
 # Changes
 
+## 1.9.1
+
+Relay steps keep their answer, clearer refusals and gate output (audit of December 13, 2026).
+
+- Every recorded step (prepare, dispatch, collect, rework, review-open, review-close) now
+  prints every field the loop reads, with neutral "not set" values, and the step schema
+  requires them; the gate and finish schemas also require `blocked`, and each gate result
+  requires its command, exit code, outcome and log. A relay that keeps
+  only required fields can no longer turn an accepted result, a PASS verdict or a
+  registered dispatch into a BLOCKED task. `resume_at` stays optional, because a required
+  nullable enum is not confirmed for the workflow host: a relay that drops it costs one
+  BLOCKED loop (the engine refuses a second dispatch of a REPORTED task) and a rerun
+  resumes the task. The test harness gains `relay_keeps: "required"` to replay the loop
+  with such relays.
+- The commit-message refusal (`HISTORY_POLICY`) names the word it found and says that
+  naming an AI agent or tool as a product the change touches counts too. SKILL.md and the
+  Git delivery reference describe the same rule.
+- A red gate's tail says when earlier log lines were cut and where the full log is, names
+  a log that could not be read, and counts the later planned gates that did not run.
+- The plan example carries `tier` and `risk`, so a plan copied from it keeps tier routing.
+- The shipped loop, `routing.json` and the spec copies are unchanged; new integration
+  records re-bind the changed mapped files for orchestrate, AI Factory and
+  spec-driven-development at the same pins.
+
 ## 1.9.0
 
 Upstream sync: orchestrate 0.12.0, spec-driven-development 1.1.2, AI Factory 1.1.0.

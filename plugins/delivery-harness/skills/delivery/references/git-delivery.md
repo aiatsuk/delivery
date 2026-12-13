@@ -39,7 +39,8 @@ helper is conservative plumbing, not a sandbox for malicious repository code.
 
 `commit --message-file …` requires current release readiness. The commit contains
 exact reviewed working bytes and is checked afterward; hooks that alter content
-invalidate evidence. Descriptions are English and name the change, not an agent.
+invalidate evidence. Descriptions are English and name the change. A commit
+message names no AI agent or tool at all; PR text never credits one.
 Never add attribution trailers identifying an AI tool.
 
 `publish --title … --body-file …` requires current publish authority, tested

@@ -7,7 +7,7 @@
   "requirements": [{"id": "document-test-command", "behavior": "The contributor guide contains the repository's actual local test command.", "oracle": "The guide contains the exact verified command and the diff contains only the intended guide edit."}],
   "tasks": [{
     "id": "guide", "title": "Document the verified test command", "acceptance": "One accurate contributor-guide edit, with no unrelated changes.",
-    "paths": ["CONTRIBUTING.md"], "depends_on": [], "resources": [], "requirements": ["document-test-command"],
+    "paths": ["CONTRIBUTING.md"], "depends_on": [], "resources": [], "requirements": ["document-test-command"], "tier": 1, "risk": ["docs"],
     "gates": [{"command": ["git", "diff", "--check"], "risk": "safe", "oracle": "Git reports no whitespace errors in the intended diff.", "cleanup": "No resources or files are created."}]
   }],
   "verification": [{

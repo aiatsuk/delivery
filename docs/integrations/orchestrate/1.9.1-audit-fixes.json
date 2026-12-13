@@ -1,0 +1,38 @@
+{
+  "source_revision": "307c23fb09cb1fd345f676bea7b48bc6d24ce0d0",
+  "disposition": "integrated",
+  "rationale": "Same pin (orchestrate 0.12.0 at 307c23f), no upstream change; the shipped workflows/orchestrate-execute.js and routing.json are unchanged and still equal to the pinned files. Delivery-owned changes in mapped files: workflow_steps.py prints every field the loop reads on every recorded step (STEP_DEFAULTS) and the step schema requires them, as upstream skill/references/authority.md already makes them mandatory per step (collect returns exit_code, output and accepted); GATE and FINISH require blocked. resume_at stays optional because a required nullable enum is not confirmed for the workflow host. The gate tail marks cut log lines, the full log path, an unreadable log and later gates that did not run. git_ops.check_message names the matched tool word in the HISTORY_POLICY refusal (the guard is unchanged), and SKILL.md states the same rule. Tests: tests/test_workflows.py (required-only relay mode through tests/workflow_harness.js, printed fields per recorded step, gate tail markers), tests/test_git_ops.py (refusal text), tests/test_routing.py (the plan example routes to its tier).",
+  "reviewer": "Not yet independently reviewed. Written on December 13, 2026 by the implementer of these audit fixes, which also ran the tests below; an independent reviewer that did not write the change must inspect the final diff and this record before release, and `tools/upstreams.py record` must be rerun if either changes. Review prose does not authenticate identity.",
+  "upstream_paths": [
+    "skill/references/authority.md",
+    "skill/workflows/orchestrate-execute.js"
+  ],
+  "integration_paths": [
+    "plugins/delivery-harness/PROVENANCE.md",
+    "plugins/delivery-harness/README.md",
+    "plugins/delivery-harness/scripts/validate_bundle.py",
+    "plugins/delivery-harness/skills/delivery/SKILL.md",
+    "plugins/delivery-harness/skills/delivery/references/analyzer-checks.md",
+    "plugins/delivery-harness/skills/delivery/references/host-execution.md",
+    "plugins/delivery-harness/skills/delivery/references/run-contract.md",
+    "plugins/delivery-harness/skills/delivery/scripts/analyzer_delta.py",
+    "plugins/delivery-harness/skills/delivery/scripts/delivery.py",
+    "plugins/delivery-harness/skills/delivery/scripts/gate_jobs.py",
+    "plugins/delivery-harness/skills/delivery/scripts/git_ops.py",
+    "plugins/delivery-harness/skills/delivery/scripts/run_engine.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_journal.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_steps.py",
+    "plugins/delivery-harness/skills/delivery/workflows/orchestrate-execute.js",
+    "plugins/delivery-harness/tests/test_execution_control.py",
+    "plugins/delivery-harness/tests/test_gate_jobs.py",
+    "plugins/delivery-harness/tests/test_git_ops.py",
+    "plugins/delivery-harness/tests/test_orchestrate_update.py",
+    "plugins/delivery-harness/tests/test_publisher.py",
+    "plugins/delivery-harness/tests/test_run_engine.py",
+    "plugins/delivery-harness/tests/test_workflows.py",
+    "plugins/delivery-harness/tests/workflow_harness.js",
+    "plugins/delivery-harness/skills/delivery/routing.json",
+    "plugins/delivery-harness/tests/test_routing.py"
+  ],
+  "tests": "On December 13, 2026 with the pins factory b1af15e, spec-driven-development 5e6f35b, orchestrate 307c23f and product-driven-development ebe92fb and the 1.9.1 content, on a heavily loaded machine: the plug-in catalog of 610 tests in six shards (tools/run_test_shard.py, one catalog hash), 608 OK and two timing failures in tests/test_gate_jobs.py (a fixture process did not reach its checkpoint) that passed on a rerun alone; the tools suite 33 tests with one setup error in test_upstreams (git submodule add exit 128 under load) that passed on a rerun alone. The new tests include tests/test_workflows.py (the loop with relays that keep only required fields, through prepare-to-VERIFIED, a risky task with a red gate, and a dropped resume_at; every recorded step printing every required field; gate tail markers), tests/test_git_ops.py (refusal text) and tests/test_routing.py (the plan example routes to its tier). With the step schema's required list put back to exit_code and output, the required-only loop test fails right after prepare. This record does not authenticate test execution."
+}

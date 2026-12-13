@@ -811,8 +811,10 @@ def rebase_worktree(worktree: str | Path, remote: str = "origin", base: str = "m
 
 def check_message(message: str) -> None:
     """Refuse a commit message that the commit itself would refuse; callers run it before any state change."""
-    if not isinstance(message, str) or not message.strip() or "\0" in message or _AGENT_NAME.search(message):
-        raise GitError("HISTORY_POLICY", "Use a nonempty English change description without agent attribution.")
+    found = _AGENT_NAME.search(message) if isinstance(message, str) else None
+    if not isinstance(message, str) or not message.strip() or "\0" in message or found:
+        raise GitError("HISTORY_POLICY", "Use a nonempty English change description that names no AI agent or tool"
+                       + (f" (it names {found.group(0)!r}, even as a product the change touches)" if found else "") + ".")
 
 
 def check_identity(worktree: str | Path) -> None:
