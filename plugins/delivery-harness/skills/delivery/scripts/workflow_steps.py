@@ -84,22 +84,31 @@ GATE = {
     "properties": {
         "exit_code": {"type": "integer"}, "tail": {"type": "string"}, "tree": {"type": "string"}, "head": {"type": "string"},
         "results": {"type": "array", "items": {"type": "object", "properties": {
-            "command": {"type": "string"}, "rc": {"type": "integer"}, "outcome": {"type": "string"}, "log": {"type": "string"}}}},
+            "command": {"type": "string"}, "rc": {"type": "integer"}, "outcome": {"type": "string"}, "log": {"type": "string"}},
+            "required": ["command", "rc", "outcome", "log"]}},
         "unstaged": PATHS, "untracked": PATHS, "outside_scope": PATHS,
         "blocked": {"type": "string"},
     },
-    "required": ["exit_code", "tail", "tree", "head", "results", "unstaged", "untracked", "outside_scope"],
+    "required": ["exit_code", "tail", "tree", "head", "results", "unstaged", "untracked", "outside_scope", "blocked"],
 }
 FINISH = {
     "type": "object",
     "properties": {"patch": {"type": "string"}, "sha256": {"type": "string"}, "files": PATHS, "tree": {"type": "string"},
                    "verify_clean_exit": {"type": "integer"}, "output": {"type": "string"}, "blocked": {"type": "string"}},
-    "required": ["patch", "sha256", "files", "tree", "verify_clean_exit", "output"],
+    "required": ["patch", "sha256", "files", "tree", "verify_clean_exit", "output", "blocked"],
 }
-# One shape for every recorded step; a relay returns structured output against it and drops any field
-# it does not list, so it names every field the loop reads off a step (prepare, dispatch, collect,
-# review-open, review-close). tests/test_workflows.py checks it against the shipped loop. prepare sets
-# resume_at "gate" only for a task the engine holds as REPORTED (step_prepare); otherwise it is absent.
+# One shape for every recorded step (prepare, dispatch, collect, rework, review-open, review-close). A relay
+# returns structured output against it and may leave out any field the schema does not require, and the
+# loop reads a missing accepted, dispatch, tokens or verdict as a refusal. So main() prints every field of
+# STEP_DEFAULTS on every recorded step, these values meaning "not set", and the schema requires all of them.
+# resume_at stays optional: prepare sets "gate" only for a task the engine holds as REPORTED (step_prepare)
+# and leaves it out otherwise. The loop reads only a missing or null resume_at as "no resume" (an empty
+# string blocks), and nothing in this repository shows that the workflow host accepts a required nullable
+# enum in a structured-output schema, so a relay that drops it ends that task BLOCKED at dispatch (the
+# engine refuses a second dispatch of a REPORTED task) and a rerun resumes it.
+# tests/test_workflows.py checks the schema and the printed fields against the shipped loop.
+STEP_DEFAULTS = {"exit_code": 0, "output": "", "blocked": "", "worktree": "", "branch": "", "head": "", "worktree_id": "",
+                 "spec_sha256": "", "dispatch": "", "accepted": False, "tokens": {}, "verdict": ""}
 STEP = {
     "type": "object",
     "properties": {"exit_code": {"type": "integer"}, "output": {"type": "string"}, "blocked": {"type": "string"},
@@ -107,8 +116,9 @@ STEP = {
                    "worktree_id": {"type": "string"}, "spec_sha256": {"type": "string"}, "dispatch": {"type": "string"},
                    "accepted": {"type": "boolean"}, "tokens": {"type": "object", "additionalProperties": {"type": "string"}},
                    "verdict": {"type": "string"}, "resume_at": {"type": "string", "enum": ["gate"]}},
-    "required": ["exit_code", "output"],
+    "required": list(STEP_DEFAULTS),
 }
+RECORDED = {"prepare", "dispatch", "collect", "rework", "review-open", "review-close"}
 
 REPORT_FORMAT = ("Return the report as the structured output. dispatch_id: the dispatch named below. summary: what actually "
                  "changed and why. tests: every command you ran as an argument array, its exit code and the observed outcome "
@@ -334,9 +344,15 @@ def step_gate(a) -> dict:
         if not receipt["passed"]:
             tail.append(f"$ {argv_text(gate['command'])}  ({outcome})")
             try:
-                tail.extend(Path(receipt["log"]).read_text(errors="replace").splitlines()[-TAIL_LINES:])
-            except OSError:
-                pass
+                lines = Path(receipt["log"]).read_text(errors="replace").splitlines()
+            except OSError as exc:
+                lines = [f"(the gate log {receipt['log']} could not be read: {exc})"]
+            if len(lines) > TAIL_LINES:
+                tail.append(f"(the last {TAIL_LINES} of {len(lines)} log lines; full log: {receipt['log']})")
+            tail.extend(lines[-TAIL_LINES:])
+            skipped = len(task["gates"]) - index - 1
+            if skipped:
+                tail.append(f"({skipped} later planned gate(s) did not run after this failure)")
             failed = True
             break
     code, tree = git(worktree, "write-tree")
@@ -652,15 +668,20 @@ def main(argv=None) -> int:
     try:
         if a.step == "args":
             return emit(build_args(a))
-        return emit(STEPS[a.step](a))
+        result = STEPS[a.step](a)
+        if a.step in RECORDED:
+            # Every field the step schema requires, so a relay that keeps only those still carries the answer.
+            result = {**STEP_DEFAULTS, **result}
+        elif a.step in {"gate", "finish"}:
+            result.setdefault("blocked", "")
+        return emit(result)
     except (StepError, OSError, ValueError, KeyError, TypeError) as exc:
         # Unexpected state is never guessed around: the loop blocks the task with this reason. The object
         # also fills the gate and finish shapes, so a relay can return it unchanged from any step.
-        print(json.dumps({"exit_code": 2, "output": str(exc), "blocked": f"{a.step} failed: {exc}", "tail": str(exc), "tree": "", "head": "",
-                          "results": [], "unstaged": [], "untracked": [], "outside_scope": [], "patch": "", "sha256": "", "files": [],
-                          "verify_clean_exit": 1}))
+        print(json.dumps({**STEP_DEFAULTS, "exit_code": 2, "output": str(exc), "blocked": f"{a.step} failed: {exc}",
+                          "tail": str(exc), "tree": "", "head": "", "results": [], "unstaged": [], "untracked": [],
+                          "outside_scope": [], "patch": "", "sha256": "", "files": [], "verify_clean_exit": 1}))
         return 2
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

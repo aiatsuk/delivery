@@ -5,7 +5,8 @@
 // The scenario holds `args` (the loop's args global), `journal` (the host journal directory to
 // write) and `agents`: a map from an agent label to a list of scripted behaviours used in order.
 // Relay agents (their prompt ends with the helper command) really run that command with bash and
-// return the JSON it prints, as a relay agent would, keeping only the fields their schema lists. An implementer behaviour is
+// return the JSON it prints, as a relay agent would, keeping only the fields their schema lists (or, with
+// `relay_keeps: "required"`, only the fields it requires). An implementer behaviour is
 // {write: {path: content}, report: {...overrides}} or null (the agent fails); it edits and stages
 // the files in the worktree named by its prompt and returns a report with the dispatch ID and the
 // staged tree. A reviewer behaviour is {verdict, evidence?, defects?} or null. Unlisted
@@ -56,9 +57,12 @@ function relay(prompt) {
 }
 
 // A relay returns structured output against its schema, so a field the schema does not list is lost.
+// With `relay_keeps: "required"` in the scenario a relay also drops every field the schema lists but
+// does not require, as a relay on a small model may.
 function structured(value, schema) {
   if (!schema || !schema.properties || !value || typeof value !== 'object') return value
-  return Object.fromEntries(Object.entries(value).filter(([key]) => key in schema.properties))
+  const keep = scenario.relay_keeps === 'required' ? new Set(schema.required || []) : new Set(Object.keys(schema.properties))
+  return Object.fromEntries(Object.entries(value).filter(([key]) => keep.has(key)))
 }
 
 function implement(prompt, behaviour) {

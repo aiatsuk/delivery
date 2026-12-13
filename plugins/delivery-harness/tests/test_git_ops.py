@@ -514,7 +514,17 @@ class GitSafetyTests(unittest.TestCase):
     def test_commit_rejects_agent_attribution(self):
         root = self.task()
         self.write(root, "one.txt", "change\n")
-        self.assert_code("HISTORY_POLICY", git.commit_changes, root, ["one.txt"], "Update fixture with Codex")
+        error = self.assert_code("HISTORY_POLICY", git.commit_changes, root, ["one.txt"], "Update fixture with Codex")
+        # The refusal names the word it found and that naming a tool as a product counts too.
+        self.assertIn("'Codex'", error.message)
+        self.assertIn("even as a product the change touches", error.message)
+
+    def test_a_message_refused_for_another_reason_names_no_tool(self):
+        for message in ("", "   ", "Update\0fixture", None):
+            with self.subTest(message=message):
+                error = self.assert_code("HISTORY_POLICY", git.check_message, message)
+                self.assertEqual("Use a nonempty English change description that names no AI agent or tool.", error.message)
+        git.check_message("Update the fixture value")
 
     def test_initial_push_and_explicit_feature_lease(self):
         root = self.task()

@@ -108,6 +108,19 @@ class PlanFieldTests(unittest.TestCase):
         self.refused("invalid_risk_tag", risk="async")
         self.refused("invalid_risk_tag", risk=[1])
 
+    def test_the_plan_example_routes_every_task_to_its_tier(self):
+        # SKILL.md offers the example as a plan shape; a copied task without a tier would run on the host's model.
+        example = json.loads((ROOT / "examples/small-plan.json").read_text())
+        table = e.routing_table()
+        no_overrides = mock.Mock(model=None, effort=None, lens=None, review_model=None, review_effort=None)
+        for task in e.validate_plan(example)["tasks"]:
+            with self.subTest(task=task["id"]):
+                self.assertIn("tier", task)
+                self.assertIn("risk", task)
+                step, _ = w.task_routing(table, task, no_overrides)
+                self.assertEqual(task["tier"], step["tier"])
+                self.assertTrue(step["model"], step)
+
 
 class ArgsRoutingTests(RunFixture):
     def args(self, *extra, integration=False):

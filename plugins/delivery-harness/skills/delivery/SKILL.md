@@ -216,8 +216,11 @@ code, the base, a report log or a case plan invalidates the affected result.
 Read the Git delivery reference. Obtain publication authority from actual user
 instructions or an applicable explicit repository workflow; record its source.
 `commit` uses exact validated files; `publish` pushes the tested branch and opens
-or updates this run's owned PR. Write English change descriptions without agent
-attribution. Summarize what changed, why, evidence, failures/omissions and risks.
+or updates this run's owned PR. Write English change descriptions. A commit
+message names no AI agent or tool (Claude, Codex, Grok, Copilot, GPT, Gemini),
+even as a product the change touches, or `commit` refuses it; a PR title and body
+never credit an agent for the work. Summarize what changed, why, evidence,
+failures/omissions and risks.
 
 A local-only run (`new --local-only`, for a repository without a usable origin or
 when the user asked for local work) starts from the clean local main without

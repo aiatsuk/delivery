@@ -6,6 +6,8 @@ temporary directories; they do not prove that a host workflow ran.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 from pathlib import Path
 import re
@@ -41,11 +43,12 @@ class LoopTests(RunFixture):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return json.loads(result.stdout)
 
-    def loop(self, flow_args, agents=None, run_id="wf_loop-0001"):
+    def loop(self, flow_args, agents=None, run_id="wf_loop-0001", relay_keeps=None):
         journal = self.host_root / "fixture-project" / "fixture-session" / "subagents" / "workflows" / run_id
         with tempfile.TemporaryDirectory() as tmp:
             scenario = Path(tmp) / "scenario.json"
-            scenario.write_text(json.dumps({"args": flow_args, "journal": str(journal), "agents": agents or {}}))
+            scenario.write_text(json.dumps({"args": flow_args, "journal": str(journal), "agents": agents or {},
+                                            **({"relay_keeps": relay_keeps} if relay_keeps else {})}))
             proc = subprocess.run([NODE, str(HARNESS), str(LOOP), str(scenario)], capture_output=True, text=True, timeout=600)
         out = json.loads(proc.stdout)
         self.assertNotIn("error", out, out.get("error"))
@@ -346,6 +349,46 @@ class LoopTests(RunFixture):
         journal.chmod(mode)
         self.refused("unanswered FAIL")
 
+    # ---- relays that keep only the fields their schema requires
+
+    def test_relays_that_keep_only_required_fields_still_verify_a_reviewed_task(self):
+        self.begin()
+        out = self.loop(self.steps("args", "--lens", "conformance"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]},
+                        relay_keeps="required")
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0",
+                          "review-open:value:r0", "review:value:r0:conformance", "review-close:value:r0", "finish:value"], self.labels(out))
+        result = self.result(out)
+        self.assertEqual(("PASS", 0), (result["status"], result["rounds"]), result.get("reason"))
+        self.assertEqual("VERIFIED", e.load(self.root)["tasks"]["value"]["status"])
+        collect = next(call["result"] for call in out["calls"] if call["label"] == "collect:value:r0")
+        self.assertEqual(set(self.steps("args")["schemas"]["step"]["required"]), set(collect))
+        self.assertIs(True, collect["accepted"])
+
+    def test_relays_that_keep_only_required_fields_still_verify_a_risky_task_and_a_red_gate(self):
+        value = plan()
+        value["tasks"][0]["risk"] = ["data"]
+        self.begin(value)
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}}],
+                                             "rework:value:L0r1": [{"write": {"value.txt": "after\n"}}]}, relay_keeps="required")
+        labels = self.labels(out)
+        self.assertIn("return:value:r0", labels)
+        self.assertIn("review:value:r1:adversary", labels)
+        self.assertEqual("PASS", self.result(out)["status"], self.result(out).get("reason"))
+        owner = e.load(self.root)["tasks"]["value"]
+        self.assertEqual((1, "VERIFIED"), (owner["rework_rounds"], owner["status"]))
+
+    def test_a_relay_that_drops_the_optional_resume_at_blocks_without_a_second_implementer_and_a_rerun_resumes(self):
+        # resume_at stays optional (workflow_steps.STEP explains why): dropping it costs one BLOCKED loop, not the task.
+        self.interrupted()
+        out = self.loop(self.steps("args"), run_id="wf_loop-0002", relay_keeps="required")
+        self.assertEqual(["prepare:value", "dispatch:value:r0"], self.labels(out))
+        self.assertEqual("BLOCKED", self.result(out)["status"])
+        self.assertIn("refused the dispatch", self.result(out)["reason"])
+        self.assertEqual("REPORTED", e.load(self.root)["tasks"]["value"]["status"])
+        out = self.loop(self.steps("args"), run_id="wf_loop-0003")
+        self.assertEqual(["prepare:value", "gate:value:L0r0", "finish:value"], self.labels(out))
+        self.assertEqual("PASS", self.result(out)["status"], self.result(out).get("reason"))
+
     def test_a_verified_task_is_refused(self):
         self.begin()
         self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]})
@@ -371,9 +414,12 @@ class StepSchemaTests(unittest.TestCase):
                 fields.add("blocked")
         return fields
 
-    def assert_listed(self, schema, fields):
+    def assert_listed(self, schema, fields, optional=()):
         missing = sorted(fields - set(schema["properties"]))
         self.assertEqual([], missing, f"the loop reads fields its schema drops: {missing}")
+        # A relay may leave out any field the schema does not require, and the loop reads a missing field as a refusal.
+        loose = sorted(fields - set(schema["required"]) - set(optional))
+        self.assertEqual([], loose, f"the loop reads fields its schema does not require: {loose}")
 
     def test_every_field_the_loop_reads_from_a_recorded_step_is_in_the_step_schema(self):
         authority = self.source[self.source.index("function record("):]
@@ -381,7 +427,18 @@ class StepSchemaTests(unittest.TestCase):
         self.assertTrue({"prep", "reg", "got", "back", "open", "close"} <= names, names)
         fields = self.reads(names, authority)
         self.assertTrue({"worktree", "head", "branch", "spec_sha256", "dispatch", "accepted", "tokens", "verdict", "resume_at"} <= fields, fields)
-        self.assert_listed(self.steps.STEP, fields)
+        self.assert_listed(self.steps.STEP, fields, optional={"resume_at"})
+
+    def test_the_step_schema_requires_every_printed_default_and_only_resume_at_is_optional(self):
+        step = self.steps.STEP
+        self.assertEqual(list(self.steps.STEP_DEFAULTS), step["required"])
+        self.assertEqual({"resume_at"}, set(step["properties"]) - set(step["required"]))
+        self.assertTrue(set(step["required"]) <= set(step["properties"]))
+        types = {"integer": int, "string": str, "boolean": bool, "object": dict}
+        for key, value in self.steps.STEP_DEFAULTS.items():
+            self.assertIsInstance(value, types[step["properties"][key]["type"]], key)
+        for schema in (self.steps.GATE, self.steps.FINISH):
+            self.assertIn("blocked", schema["required"])
 
     def test_every_field_the_loop_reads_from_a_gate_or_finish_is_in_its_schema(self):
         self.assert_listed(self.steps.GATE, self.reads(["gate"]))
@@ -461,6 +518,103 @@ class StepClassificationTests(unittest.TestCase):
         self.assertEqual(1, out["exit_code"])
         self.assertNotIn("resume_at", out)
         self.assertIn("FAIL", out["output"])
+
+    def printed(self, argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(0, self.steps.main(argv))
+        return json.loads(out.getvalue())
+
+    def test_every_recorded_step_prints_every_required_field_on_success_and_refusal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "tasks").mkdir()
+            (Path(tmp) / "tasks" / "value.json").write_text("{}")
+            owner = {"attempt": 1, "path": "/wt", "branch": "b", "base_sha": "s"}
+            replies = {
+                "task-prepare": {"tasks": {"value": owner}},
+                "task-register": {"tasks": {"value": {"agent": {"dispatch_id": "d-1"}}}},
+                "task-import": {},
+                "task-rework": {"tasks": {"value": {"rework_rounds": 1}}},
+                "review-token": {"token": "tok"},
+                "review-import": {"reviews": [{"task": "value", "verdict": "PASS", "reviewers": ["r"]}]},
+            }
+            steps = {
+                "prepare": (["prepare", "--task", "value"], {"worktree": "/wt", "head": "s", "branch": "b"}),
+                "dispatch": (["dispatch", "--task", "value"], {"dispatch": "d-1"}),
+                "collect": (["collect", "--task", "value"], {"accepted": True}),
+                "rework": (["rework", "--task", "value", "--reason", "r"], {}),
+                "review-open": (["review-open", "--task", "value", "--lens", "conformance"], {"tokens": {"conformance": "tok"}}),
+                "review-close": (["review-close", "--task", "value", "--lens", "conformance"], {"verdict": "PASS"}),
+            }
+            self.assertEqual(self.steps.RECORDED, set(steps))
+            for ok in (True, False):
+                for name, (argv, own) in steps.items():
+                    with self.subTest(step=name, ok=ok), \
+                            mock.patch.object(self.steps, "run_state", return_value={"tasks": {}}), \
+                            mock.patch.object(self.steps, "blocker", return_value=""), \
+                            mock.patch.object(self.steps, "delivery",
+                                              side_effect=lambda *a: (True, replies[a[0]]) if ok else (False, {"code": "refused", "message": "no"})):
+                        out = self.printed(["--run", tmp, *argv])
+                        self.assertEqual(set(self.steps.STEP["required"]), set(out) - {"resume_at"})
+                        self.assertEqual(0 if ok else 1, out["exit_code"], out)
+                        if ok:
+                            self.assertEqual(own, {key: out[key] for key in own})
+                        else:
+                            self.assertIn("refused: no", out["output"])
+                            self.assertIs(False, out["accepted"])
+
+    def test_gate_and_finish_print_an_empty_blocked_when_nothing_blocks(self):
+        plan_run = {"plan": {"tasks": [{"id": "value", "paths": ["value.txt"], "gates": [gate()]}]}, "tasks": {"value": {"path": "/wt"}}}
+        receipt = {"passed": True, "unchanged": True, "outcome": "ok", "exit_code": 0, "log": "/log"}
+        clean = {"unstaged": [], "untracked": [], "outside_scope": []}
+        with mock.patch.object(self.steps, "run_state", return_value=plan_run), \
+                mock.patch.object(self.steps, "delivery", return_value=(True, receipt)), \
+                mock.patch.object(self.steps, "git", return_value=(0, "tree\n")), \
+                mock.patch.object(self.steps, "worktree_state", return_value=clean):
+            out = self.printed(["--run", "/run", "gate", "--task", "value"])
+        self.assertEqual((0, ""), (out["exit_code"], out["blocked"]))
+        self.assertTrue(set(self.steps.GATE["required"]) <= set(out))
+        with mock.patch.object(self.steps, "task_owner", return_value={"status": "REWORK", "path": "/wt"}), \
+                mock.patch.object(self.steps, "git", return_value=(0, "tree\n")), \
+                mock.patch.object(self.steps, "paths", return_value=[]):
+            out = self.printed(["--run", "/run", "finish", "--task", "value"])
+        self.assertEqual((1, ""), (out["verify_clean_exit"], out["blocked"]))
+        self.assertTrue(set(self.steps.FINISH["required"]) <= set(out))
+
+    def red_gate_tail(self, log_lines, gates=1, readable=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "gate.log"
+            if readable:
+                log.write_text("".join(f"line {n}\n" for n in range(1, log_lines + 1)))
+            plan_run = {"plan": {"tasks": [{"id": "value", "paths": ["value.txt"], "gates": [gate()] * gates}]},
+                        "tasks": {"value": {"path": "/wt"}}}
+            receipt = {"passed": False, "unchanged": True, "outcome": "failed", "exit_code": 1, "log": str(log)}
+            with mock.patch.object(self.steps, "run_state", return_value=plan_run), \
+                    mock.patch.object(self.steps, "delivery", return_value=(True, receipt)) as called, \
+                    mock.patch.object(self.steps, "git", return_value=(0, "tree\n")), \
+                    mock.patch.object(self.steps, "worktree_state", return_value={"unstaged": [], "untracked": [], "outside_scope": []}):
+                out = self.steps.step_gate(self.args)
+            self.assertEqual(1, called.call_count, "the gate step stops at the first red gate")
+            return out["tail"].splitlines(), str(log)
+
+    def test_a_red_gate_tail_says_when_earlier_log_lines_were_cut_and_where_the_full_log_is(self):
+        lines, log = self.red_gate_tail(55, gates=3)
+        self.assertEqual(f"(the last 40 of 55 log lines; full log: {log})", lines[1])
+        self.assertEqual([f"line {n}" for n in range(16, 56)], lines[2:42])
+        self.assertEqual("(2 later planned gate(s) did not run after this failure)", lines[-1])
+        self.assertEqual(43, len(lines))
+
+    def test_a_short_red_gate_log_on_the_last_gate_has_no_markers(self):
+        lines, _ = self.red_gate_tail(3)
+        self.assertEqual(["line 1", "line 2", "line 3"], lines[1:])
+        lines, _ = self.red_gate_tail(40)
+        self.assertEqual(41, len(lines))
+        self.assertFalse([line for line in lines if line.startswith("(")])
+
+    def test_an_unreadable_gate_log_is_named_in_the_tail(self):
+        lines, log = self.red_gate_tail(0, gates=2, readable=False)
+        self.assertTrue(lines[1].startswith(f"(the gate log {log} could not be read: "), lines)
+        self.assertEqual("(1 later planned gate(s) did not run after this failure)", lines[2])
 
     def test_an_unexpected_error_prints_an_object_every_step_schema_accepts(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch("sys.stdout") as stdout:
