@@ -15,7 +15,7 @@
         "plugins/delivery-harness/tests/test_run_engine.py": "d18343812ccea7f902d1854d877905f7c1c465c11158f445a340fef1a486dfd2"
       },
       "review_file": "docs/integrations/factory/1.9.1-audit-fixes.json",
-      "review_sha256": "5e78c12e9291cd3231345637aaada37ffd03aad99f7a4bf0658cad37959ad49b",
+      "review_sha256": "c68ff55739af7e0d9e73249dd3bffc6ed8df41699a2a7d175816a6b7a2c7d084",
       "reviewed_revision": "b1af15e1a89a19a8d2335fd2f7777908daea5b1b"
     },
     "orchestrate": {
@@ -48,7 +48,7 @@
         "plugins/delivery-harness/tests/workflow_harness.js": "3f5b08f4ca30e6325b19237f1b3de87b4532288abe1bbb5c7a56d7a0c1e1cedd"
       },
       "review_file": "docs/integrations/orchestrate/1.9.1-audit-fixes.json",
-      "review_sha256": "1eaa4b3d9c5e37c2c70f5a0351fd3aa5497914e38263e6ebb8943bbe2577a8a9",
+      "review_sha256": "6216b89336536604fede58e3d708e62d8c89858dfc7b8d35cd98942a12c0a1b1",
       "reviewed_revision": "307c23fb09cb1fd345f676bea7b48bc6d24ce0d0"
     },
     "product-driven-development": {
@@ -107,7 +107,7 @@
         "plugins/delivery-harness/tests/test_snapshots.py": "c3791c6bf245a7f30507090049e799aa7715374efbd117a90b55aa5eeaf6e024"
       },
       "review_file": "docs/integrations/spec-driven-development/1.9.1-audit-fixes.json",
-      "review_sha256": "3cdc11e5d4530d75de80663dc36a2be928bc086f88287507238a04fdd4a34aa3",
+      "review_sha256": "3e6721809f5a5734c5cad64cc049699276e1186b72350cfb4a1c2b5205e49fbd",
       "reviewed_revision": "5e6f35b6d02c68fdc00660806840496a73239538"
     }
   }

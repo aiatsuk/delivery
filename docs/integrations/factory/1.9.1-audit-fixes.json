@@ -2,7 +2,7 @@
   "source_revision": "b1af15e1a89a19a8d2335fd2f7777908daea5b1b",
   "disposition": "integrated",
   "rationale": "Same pin (AI Factory 1.1.0 at b1af15e), no upstream change and no factory text vendored. The only mapped file this source shares that changed is SKILL.md, whose publish section now states the commit-message rule the engine already enforces (no AI agent or tool named, even as a product the change touches); factory-derived rules (quality checked once on the final result, needs-human routing, high-risk approval) are untouched.",
-  "reviewer": "Not yet independently reviewed. Written on December 13, 2026 by the implementer of these audit fixes, which also ran the tests below; an independent reviewer that did not write the change must inspect the final diff and this record before release, and `tools/upstreams.py record` must be rerun if either changes. Review prose does not authenticate identity.",
+  "reviewer": "Reviewed on December 13, 2026 by an independent read-only reviewer that wrote none of this change. It read the final diff (commit a01c33d on top of dc271ba) and this record, compared the lock hashes with the files, and ran small probes and single test classes, not the full suite. Result: no important defects. Review prose does not authenticate identity.",
   "upstream_paths": [
     "skills/ai-factory/SKILL.md"
   ],
