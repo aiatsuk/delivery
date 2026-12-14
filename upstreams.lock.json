@@ -4,7 +4,7 @@
     "factory": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "9699f8ee27080d543fc6c137080b201f53558cd8364fb16487985f47090cbe9d",
+        "plugins/delivery-harness/PROVENANCE.md": "69fdc9ef6b3b8467f01b2520eccc1200974d0b4ddd5ae40459fefb4561640da9",
         "plugins/delivery-harness/skills/delivery/SKILL.md": "19aec426cfc20c662ea6086945ac6d6667f61a942d287bf0e599e9e23edc4d9c",
         "plugins/delivery-harness/skills/delivery/references/host-execution.md": "33d459dc62178485b44d57e2ba6aed022581dc2456d730b49f7bb41a8d577c23",
         "plugins/delivery-harness/skills/delivery/references/run-contract.md": "d8566c0834c19f67e051aa7be1dce14ba7ab26d5d78a3705bbc032f387b5d152",
@@ -15,13 +15,13 @@
         "plugins/delivery-harness/tests/test_run_engine.py": "d18343812ccea7f902d1854d877905f7c1c465c11158f445a340fef1a486dfd2"
       },
       "review_file": "docs/integrations/factory/1.10.0-release.json",
-      "review_sha256": "2935561021515e84008242360badd13ddd2068df903073ec5fa1ac76e7d6ff48",
+      "review_sha256": "3ac3eb5f742d637c0c4e7b3f73dae8147f9811417f2ca46aa1ae157ff0b46a0e",
       "reviewed_revision": "fa8de75dc1087317ef6050cd81be6fd17353c01d"
     },
     "orchestrate": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "9699f8ee27080d543fc6c137080b201f53558cd8364fb16487985f47090cbe9d",
+        "plugins/delivery-harness/PROVENANCE.md": "69fdc9ef6b3b8467f01b2520eccc1200974d0b4ddd5ae40459fefb4561640da9",
         "plugins/delivery-harness/README.md": "c15305539d3425bedf0a29c0ad092182c10f9674d16cc1b2ad45b25630cd187b",
         "plugins/delivery-harness/scripts/validate_bundle.py": "a80443cc94ddda5931d0637d4b1459f1186d3d35cee3d40d3463fe8cf80812d7",
         "plugins/delivery-harness/skills/delivery/SKILL.md": "19aec426cfc20c662ea6086945ac6d6667f61a942d287bf0e599e9e23edc4d9c",
@@ -48,13 +48,13 @@
         "plugins/delivery-harness/tests/workflow_harness.js": "37ff6e7b9e8a523da50ec8308f210a401e52c1366a446e89fdd41ca4d5dc2454"
       },
       "review_file": "docs/integrations/orchestrate/1.10.0-release.json",
-      "review_sha256": "18aac212e035199e1a704be8b3c3a5cab17867cea7e971e6e530758b5ac78c5e",
+      "review_sha256": "108567caff8759b7cc303a0e7ba914d94da3e2b91f3debc6a7d5a2dd895d8207",
       "reviewed_revision": "0331608054e158c03d8cd2ab28049fdbdcbac252"
     },
     "product-driven-development": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "9699f8ee27080d543fc6c137080b201f53558cd8364fb16487985f47090cbe9d",
+        "plugins/delivery-harness/PROVENANCE.md": "69fdc9ef6b3b8467f01b2520eccc1200974d0b4ddd5ae40459fefb4561640da9",
         "plugins/delivery-harness/skills/delivery/internal/product/README.md": "730caee2b98fddf70246d8641315d65b5d94560d85c3d244556d93fa83aaa9aa",
         "plugins/delivery-harness/skills/delivery/internal/product/references/artifacts.md": "994d6e710fe7ab2a8f4a10516a02f5dbe3abc7b1f9b8337cea2c693960c5823b",
         "plugins/delivery-harness/skills/delivery/internal/product/references/session-evidence.md": "b997b4673c0d57886d3604675f13809a779a49be7edfc553bbace2658ab25917",
@@ -64,13 +64,13 @@
         "plugins/delivery-harness/tests/test_product.py": "28f92139c3b985e575ce473eb89679aef681b5164e05990c4c388709df863102"
       },
       "review_file": "docs/integrations/product-driven-development/1.10.0-release.json",
-      "review_sha256": "1412516373125b27bd94b54f8033ceebbddd022901171cf6c8b39c186b3cf69c",
+      "review_sha256": "ce989bb825951f803bdd20249034d00f7e028d94ee01f7fd53ab3f4e6cb7cc80",
       "reviewed_revision": "b885681220f38e476f3111a856642480827561a3"
     },
     "spec-driven-development": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "9699f8ee27080d543fc6c137080b201f53558cd8364fb16487985f47090cbe9d",
+        "plugins/delivery-harness/PROVENANCE.md": "69fdc9ef6b3b8467f01b2520eccc1200974d0b4ddd5ae40459fefb4561640da9",
         "plugins/delivery-harness/README.md": "c15305539d3425bedf0a29c0ad092182c10f9674d16cc1b2ad45b25630cd187b",
         "plugins/delivery-harness/skills/delivery/internal/spec/assets/case-review.template.md": "dfa3f107b6123f2dc5af31d378cbf2f67bda80a37120d5460d5dbd2b5120a16a",
         "plugins/delivery-harness/skills/delivery/internal/spec/assets/check-source.template.md": "9f7554ffcaaccf2f087276aceabe69794e4fdd881635e7576a065aa90af2f31b",
@@ -107,7 +107,7 @@
         "plugins/delivery-harness/tests/test_snapshots.py": "c3791c6bf245a7f30507090049e799aa7715374efbd117a90b55aa5eeaf6e024"
       },
       "review_file": "docs/integrations/spec-driven-development/1.10.0-release.json",
-      "review_sha256": "84dbc368eb80c0a9ee5ef518c28523c808b1169c6901f805abec86fa41b27406",
+      "review_sha256": "245a95292e635dfbdff8d756372c364e37e8d81bd658bea4aa7d060a2524d8db",
       "reviewed_revision": "c9f5c0234337c7f298f3c720628293b717d88631"
     }
   }
