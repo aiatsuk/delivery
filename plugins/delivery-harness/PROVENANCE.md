@@ -20,9 +20,10 @@ execution-loop workflow script is shipped verbatim (MIT) and driven by this engi
 does not assert a blanket license for material without a supplied license notice.
 Names here identify source workflows and supported hosts, not repository authorship.
 
-The public spec/product/factory pins match the source skill trees previously used
-for the integration byte-for-byte. Orchestrate is selectively reviewed through
-0.13.0 as described below. Source pins alone do not replace runtime implementations
+The public spec/product/factory pins name the upstream revision each integration was
+last reviewed against. The shipped spec and product helpers are adapted copies, not
+byte-for-byte copies of the pinned files; the sections below say what was adopted and
+what stays local. Orchestrate is selectively reviewed through 0.13.0 as described below. Source pins alone do not replace runtime implementations
 or imply adoption of later upstream updates.
 
 ## Specification engine bundle (spec-driven-development 1.0.0)
