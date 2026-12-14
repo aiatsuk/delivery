@@ -50,6 +50,9 @@ ADVERSARY_VARIATIONS = [
 
 TEXT = {"type": "string", "minLength": 1}
 # Mirrors validate_report and the import's tree check, so a result the engine refuses fails at the host.
+# not_done and questions are the loop's open items: a PASS carries them to the coordinator, since a green
+# gate does not answer them. They are admissions, not claims, and decide nothing in the engine; they are
+# required so that a host keeping only required fields still carries them ([] means none).
 REPORT = {
     "type": "object",
     "properties": {
@@ -58,9 +61,10 @@ REPORT = {
             "command": {"type": "array", "items": TEXT, "minItems": 1}, "exit_code": {"type": "integer"}, "outcome": TEXT},
             "required": ["command", "exit_code", "outcome"]}},
         "limitations": {"type": "array", "items": TEXT},
+        "not_done": {"type": "array", "items": TEXT}, "questions": {"type": "array", "items": TEXT},
         "tree": TEXT,
     },
-    "required": ["dispatch_id", "summary", "tests", "limitations", "tree"],
+    "required": ["dispatch_id", "summary", "tests", "limitations", "not_done", "questions", "tree"],
 }
 # Mirrors review-import: a PASS needs evidence of at least 160 characters on two or more non-empty lines.
 VERDICT = {
@@ -79,9 +83,13 @@ VERDICT = {
     "required": ["review_token", "verdict", "evidence", "defects"],
 }
 PATHS = {"type": "array", "items": {"type": "string"}}
+# The loop names attempt_dir in the rework prompt as the folder of the full logs, and only when it is set.
+# The engine keeps every gate log of a run in one shared evidence folder, not one folder per attempt, so
+# the gate step prints "" (not set); the tail already names a cut log's full path.
 GATE = {
     "type": "object",
     "properties": {
+        "attempt_dir": {"type": "string"},
         "exit_code": {"type": "integer"}, "tail": {"type": "string"}, "tree": {"type": "string"}, "head": {"type": "string"},
         "results": {"type": "array", "items": {"type": "object", "properties": {
             "command": {"type": "string"}, "rc": {"type": "integer"}, "outcome": {"type": "string"}, "log": {"type": "string"}},
@@ -89,7 +97,7 @@ GATE = {
         "unstaged": PATHS, "untracked": PATHS, "outside_scope": PATHS,
         "blocked": {"type": "string"},
     },
-    "required": ["exit_code", "tail", "tree", "head", "results", "unstaged", "untracked", "outside_scope", "blocked"],
+    "required": ["attempt_dir", "exit_code", "tail", "tree", "head", "results", "unstaged", "untracked", "outside_scope", "blocked"],
 }
 FINISH = {
     "type": "object",
@@ -122,8 +130,10 @@ RECORDED = {"prepare", "dispatch", "collect", "rework", "review-open", "review-c
 
 REPORT_FORMAT = ("Return the report as the structured output. dispatch_id: the dispatch named below. summary: what actually "
                  "changed and why. tests: every command you ran as an argument array, its exit code and the observed outcome "
-                 "(an empty list means no tests ran). limitations: specific behaviour you did not check. tree: the output of "
-                 "`git write-tree` in the worktree after your final staging.")
+                 "(an empty list means no tests ran). limitations: specific behaviour you did not check. not_done: each part "
+                 "of the task you did not finish (an empty list means none). questions: each decision you need from the "
+                 "coordinator (an empty list means none). tree: the output of `git write-tree` in the worktree after your "
+                 "final staging.")
 VERDICT_FORMAT = ("Return the verdict as the structured output: review_token, verdict, evidence (one line per acceptance item with "
                   "what you observed in the code, and one line per gate you reran with its exit code; a PASS needs at least two "
                   "such lines and 160 characters), defects (only real ones, each with file, line, kind, severity, a summary and a "
@@ -336,8 +346,8 @@ def step_gate(a) -> dict:
             # A planned command that ran and failed still returns a receipt; a refusal means the gate
             # could not run at all (authority, a held resource, the run's state), which no rework fixes.
             reason = refusal(receipt)
-            return {"exit_code": 1, "tail": reason, "tree": "", "head": "", "results": results, "unstaged": [], "untracked": [],
-                    "outside_scope": [], "blocked": f"gate {index} cannot run: {reason}"}
+            return {"attempt_dir": "", "exit_code": 1, "tail": reason, "tree": "", "head": "", "results": results, "unstaged": [],
+                    "untracked": [], "outside_scope": [], "blocked": f"gate {index} cannot run: {reason}"}
         outcome = receipt["outcome"] if receipt["unchanged"] else f"{receipt['outcome']}; the command changed the worktree"
         results.append({"command": argv_text(gate["command"]), "rc": 0 if receipt["passed"] else (receipt["exit_code"] or 1),
                         "outcome": outcome, "log": receipt["log"]})
@@ -357,7 +367,7 @@ def step_gate(a) -> dict:
             break
     code, tree = git(worktree, "write-tree")
     head_code, head = git(worktree, "rev-parse", "HEAD")
-    return {"exit_code": 1 if failed else 0, "label": a.label, "tail": "\n".join(tail), "tree": tree.strip() if code == 0 else "",
+    return {"attempt_dir": "", "exit_code": 1 if failed else 0, "label": a.label, "tail": "\n".join(tail), "tree": tree.strip() if code == 0 else "",
             "head": head.strip() if head_code == 0 else "", "results": results, **worktree_state(worktree, task["paths"])}
 
 
@@ -674,12 +684,14 @@ def main(argv=None) -> int:
             result = {**STEP_DEFAULTS, **result}
         elif a.step in {"gate", "finish"}:
             result.setdefault("blocked", "")
+            if a.step == "gate":
+                result.setdefault("attempt_dir", "")
         return emit(result)
     except (StepError, OSError, ValueError, KeyError, TypeError) as exc:
         # Unexpected state is never guessed around: the loop blocks the task with this reason. The object
         # also fills the gate and finish shapes, so a relay can return it unchanged from any step.
         print(json.dumps({**STEP_DEFAULTS, "exit_code": 2, "output": str(exc), "blocked": f"{a.step} failed: {exc}",
-                          "tail": str(exc), "tree": "", "head": "", "results": [], "unstaged": [], "untracked": [],
+                          "attempt_dir": "", "tail": str(exc), "tree": "", "head": "", "results": [], "unstaged": [], "untracked": [],
                           "outside_scope": [], "patch": "", "sha256": "", "files": [], "verify_clean_exit": 1}))
         return 2
 

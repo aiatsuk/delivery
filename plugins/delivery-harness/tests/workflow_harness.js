@@ -8,8 +8,8 @@
 // return the JSON it prints, as a relay agent would, keeping only the fields their schema lists (or, with
 // `relay_keeps: "required"`, only the fields it requires). An implementer behaviour is
 // {write: {path: content}, report: {...overrides}} or null (the agent fails); it edits and stages
-// the files in the worktree named by its prompt and returns a report with the dispatch ID and the
-// staged tree. A reviewer behaviour is {verdict, evidence?, defects?} or null. Unlisted
+// the files in the worktree named by its prompt and returns a report with the dispatch ID, the
+// staged tree and empty open items, filtered through the report schema like a relay's answer. A reviewer behaviour is {verdict, evidence?, defects?} or null. Unlisted
 // implementers write nothing; unlisted reviewers pass. Every call is written to the journal as the
 // host writes it (started, then result or failed, plus a transcript), before the next agent starts.
 // Prints {result, calls, logs, meta, unknownPhases} or {error, calls, logs}.
@@ -75,7 +75,8 @@ function implement(prompt, behaviour) {
   return {
     dispatch_id: dispatch, summary: 'Scripted fixture implementer; edited only the listed files.',
     tests: [{ command: ['git', 'diff', '--cached', '--check'], exit_code: 0, outcome: 'Synthetic fixture observation.' }],
-    limitations: ['Scripted fixture agent.'], tree: git(worktree, 'write-tree'), ...((behaviour && behaviour.report) || {}),
+    limitations: ['Scripted fixture agent.'], not_done: [], questions: [], tree: git(worktree, 'write-tree'),
+    ...((behaviour && behaviour.report) || {}),
   }
 }
 
@@ -103,7 +104,7 @@ async function agent(prompt, opts = {}) {
   } else if (RELAYS.has(kind)) {
     value = structured(relay(prompt), opts.schema)
   } else if (kind === 'impl' || kind === 'rework') {
-    value = implement(prompt, scripted)
+    value = structured(implement(prompt, scripted), opts.schema)
   } else if (kind === 'review') {
     value = review(prompt, scripted)
   } else {

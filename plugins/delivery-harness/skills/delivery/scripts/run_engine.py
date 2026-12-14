@@ -967,6 +967,19 @@ def validate_report(result: dict) -> None:
         require(isinstance(limitations, list), "invalid_report", "limitations is text or an array of strings; [] explicitly means none were observed.")
         for limitation in limitations:
             text(limitation, "Limitation")
+    # Open items (the shared loop asks for them): what the implementer did not finish and what it asks.
+    # Optional, since a direct-path worker is not asked for them; they decide nothing here.
+    for key, label in (("not_done", "Not-done item"), ("questions", "Question")):
+        if key in result:
+            require(isinstance(result[key], list), "invalid_report", f"{key} is an array of strings; [] explicitly means none.")
+            for item in result[key]:
+                text(item, label)
+
+
+def open_items(report) -> dict:
+    """The current report's open items, as the loop's PASS carries them; empty without a report."""
+    report = report if isinstance(report, dict) else {}
+    return {key: list(report.get(key) or []) for key in ("not_done", "questions")}
 
 
 def check_source_event(source_event: str, dispatch: dict) -> None:
@@ -2188,6 +2201,7 @@ def status(root) -> dict:
     result["classification"] = run["plan"]["classification"] if run.get("plan") else None
     result["tasks"] = {tid: {"status": t["status"], "path": t["path"], "agent": t.get("agent"), "via_workflow": bool((t.get("agent") or {}).get("via_workflow")),
                              "rework_rounds": t.get("rework_rounds", 0), "support_rounds": t.get("support_rounds", 0),
+                             "open": open_items(t.get("report")),
                              "limits": {kind: limit for kind, limit in rework_limits(run, tid).items() if kind != "integration"}} for tid, t in run["tasks"].items()}
     result["blocker_code"] = (run.get("blocker") or {}).get("code")
     grant = run.get("standing_approval")

@@ -1,0 +1,24 @@
+{
+  "source_revision": "fa8de75dc1087317ef6050cd81be6fd17353c01d",
+  "disposition": "integrated",
+  "rationale": "Pin moved from 1.1.0 (b1af15e) to fa8de75, tagged v1.1.1. 1.1.1 diagnoses a failed helper, build, test or background job before calling it a blocker, works through an ordinary obstacle, blocks on what remains after that and one retry, and names something deliberately withheld instead of working around it; it starts the final reviewer at high effort; and the small and medium flow frontmatter drops effort: medium. Adopted: SKILL.md (Resume and reporting) states the obstacle rule for the coordinator, bounded by the run's authority and budgets, and keeps a red task gate going to rework under the engine's budgets. The high-effort final review already holds: the integrated review runs at tier 3's review effort (high) from routing.json, and SKILL.md already passes effort on every spawn. The flow frontmatter is not vendored. The other shared mapped files changed for orchestrate 0.13.0 (host-execution.md, run_engine.py open items, PROVENANCE.md); factory-derived rules there are untouched.",
+  "reviewer": "Not yet independently reviewed. Written on December 14, 2026 by the implementer of the 1.10.0 re-pin, which also ran the tests below; an independent reviewer that did not write the change must inspect the final diff and this record before release, the result is recorded here before merge, and `tools/upstreams.py record` must be rerun if either changes. Review prose does not authenticate identity.",
+  "upstream_paths": [
+    "skills/ai-factory/SKILL.md",
+    "skills/factory-critic/SKILL.md",
+    "skills/factory-small/SKILL.md",
+    "skills/factory-medium/SKILL.md"
+  ],
+  "integration_paths": [
+    "plugins/delivery-harness/PROVENANCE.md",
+    "plugins/delivery-harness/skills/delivery/SKILL.md",
+    "plugins/delivery-harness/skills/delivery/references/host-execution.md",
+    "plugins/delivery-harness/skills/delivery/references/run-contract.md",
+    "plugins/delivery-harness/skills/delivery/scripts/delivery.py",
+    "plugins/delivery-harness/skills/delivery/scripts/run_engine.py",
+    "plugins/delivery-harness/tests/test_execution_control.py",
+    "plugins/delivery-harness/tests/test_run_adversarial.py",
+    "plugins/delivery-harness/tests/test_run_engine.py"
+  ],
+  "tests": "On December 14, 2026 with the pins orchestrate 0331608, factory fa8de75, spec-driven-development c9f5c02 and product-driven-development b885681 and the 1.10.0 content, on a heavily loaded machine, each command run on its own with its exit code captured: tests.test_workflows 49 tests OK in 142 s (exit 0), including the new tests: the loop refuses args of another version (0.12.0, empty, null) before any step and without touching the run; loop_version reads the shipped loop and refuses a loop without SCRIPT_VERSION; the report schema requires every open-item field the loop reads; the gate schema requires attempt_dir and the gate step prints it as \"\" on success, a red gate, a refusal and an unexpected error; relays and implementer reports that keep only required fields still carry a passed task's open items to the PASS result, the engine's stored report and status; a red-gate rework prompt names no log folder and the PASS carries the last report's open items; a task resumed at the gate tells its reviewer and its rework implementer that it resumed there, returns empty open lists and status shows the held report's items; the engine refuses malformed open items and accepts missing ones. Removing attempt_dir from the gate schema's required list, or not_done from the report schema's, makes the matching schema test fail (probe in memory, files unchanged). tests.test_run_engine 50 tests OK in 146 s (exit 0); tests.test_routing 39 tests OK (exit 0); tests.spec.test_spec_flow 90 tests OK (exit 0, the three new count tests included); tests.product_memory.test_session_evidence 44 tests OK (exit 0, the new reason tests included); the tools suite (python3 -S -B -m unittest discover -s tools/tests -q) 33 tests OK (exit 0). Package export (tools/package.py to a new directory outside the checkout, exit 0), its validate_bundle.py (ok, no errors) and delivery.py doctor (ok) run from outside the repository, the exported loop equal to the pinned upstream file, and the three fast test classes of tests/test_workflows.py inside the exported package (19 tests OK). Not run locally: the full plug-in catalog (left to the pull request's checks) and any live workflow-host run. This record does not authenticate test execution."
+}

@@ -58,6 +58,7 @@ class EvidenceError(Exception):
     source_state: str = "not_read"
     coverage_state: str = "not_applicable"
     sources: list[dict[str, Any]] = field(default_factory=list)
+    reason: Optional[str] = None
 
 
 @dataclass
@@ -154,7 +155,7 @@ class TextField:
 
 class SafeArgumentParser(argparse.ArgumentParser):
     def error(self, message: str) -> None:  # pragma: no cover - message is intentionally dropped
-        raise EvidenceError("invalid_request", exit_code=2)
+        raise EvidenceError("invalid_request", exit_code=2, reason="arguments")
 
 
 def utc_now() -> str:
@@ -1574,13 +1575,13 @@ def main(
         result["binding_mode"] = binding_mode
         if parsed.command == "search":
             query = parsed.query
-            if (
-                not isinstance(query, str)
-                or not query.strip()
-                or len(query) > active_limits.query_characters
-                or is_sensitive_query(query)
-            ):
-                raise EvidenceError("invalid_request", exit_code=2)
+            if not isinstance(query, str) or not query.strip():
+                raise EvidenceError("invalid_request", exit_code=2, reason="query_empty")
+            # sensitive first: a long secret-shaped query must not be told to shorten and resend
+            if is_sensitive_query(query):
+                raise EvidenceError("invalid_request", exit_code=2, reason="query_looks_sensitive")
+            if len(query) > active_limits.query_characters:
+                raise EvidenceError("invalid_request", exit_code=2, reason="query_too_long")
 
         native_home = Path(home).expanduser() if home is not None else Path.home()
         budget = ResolutionBudget(active_limits)
@@ -1644,6 +1645,8 @@ def main(
         result["source_state"] = exc.source_state
         result["coverage"]["state"] = exc.coverage_state
         result["sources"] = exc.sources
+        if exc.reason:
+            result["reason"] = exc.reason
         exit_code = exc.exit_code
     except (Exception, SystemExit):
         result["status"] = "error"

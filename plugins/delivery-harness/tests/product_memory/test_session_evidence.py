@@ -805,6 +805,7 @@ class SessionEvidenceTest(unittest.TestCase):
         code, payload, _ = self.run_cli(*self.scoped_args("search", "codex", planted))
         self.assertEqual(2, code)
         self.assertEqual("invalid_request", payload["code"])
+        self.assertEqual("query_looks_sensitive", payload["reason"])
         self.assertNotIn(planted, json.dumps(payload))
 
     def test_cross_product_without_binding_is_denied(self) -> None:
@@ -877,9 +878,52 @@ class SessionEvidenceTest(unittest.TestCase):
     def test_query_length_limit_is_enforced(self) -> None:
         self.codex_source()
         self.binding("codex")
-        code, payload, _ = self.run_cli(*self.scoped_args("search", "codex", "x" * 513))
+        long_query = "x" * 513
+        code, payload, _ = self.run_cli(*self.scoped_args("search", "codex", long_query))
         self.assertEqual(2, code)
         self.assertEqual("invalid_request", payload["code"])
+        self.assertEqual("query_too_long", payload["reason"])
+        self.assertNotIn(long_query, json.dumps(payload))
+
+    def test_long_secret_shaped_query_is_sensitive_not_too_long(self) -> None:
+        self.codex_source()
+        self.binding("codex")
+        planted = "sk-" + ("q" * 32)
+        long_query = planted + " " + ("x" * 600)
+        code, payload, _ = self.run_cli(*self.scoped_args("search", "codex", long_query))
+        self.assertEqual(2, code)
+        self.assertEqual("query_looks_sensitive", payload["reason"])
+        self.assertNotIn(planted, json.dumps(payload))
+
+    def test_empty_query_reports_its_reason(self) -> None:
+        self.codex_source()
+        self.binding("codex")
+        for query in ("", "   "):
+            code, payload, _ = self.run_cli(*self.scoped_args("search", "codex", query))
+            self.assertEqual(2, code)
+            self.assertEqual("invalid_request", payload["code"])
+            self.assertEqual("query_empty", payload["reason"])
+
+    def test_unknown_flag_reports_the_arguments_reason(self) -> None:
+        planted = "sk-" + ("z" * 32)
+        code, payload, _ = self.run_cli(*self.scoped_args("search", "codex", "needle"), "--no-such-flag", planted)
+        self.assertEqual(2, code)
+        self.assertEqual("invalid_request", payload["code"])
+        self.assertEqual("arguments", payload["reason"])
+        self.assertNotIn(planted, json.dumps(payload))
+
+    def test_reason_is_only_set_for_query_and_argument_errors(self) -> None:
+        code, payload, _ = self.run_cli(
+            "inspect", "--host", "codex", "--session-id", "../../etc/passwd",
+            "--product-root", str(self.product), "--allow-unbound",
+        )
+        self.assertEqual(2, code)
+        self.assertNotIn("reason", payload)
+        self.codex_source()
+        code, payload, _ = self.run_cli(*self.scoped_args("search", "codex", "needle"))
+        self.assertEqual(5, code)
+        self.assertEqual("binding_required", payload["code"])
+        self.assertNotIn("reason", payload)
 
     def test_match_limit_is_reported_as_truncated_coverage(self) -> None:
         records = [{"type": "session_meta", "payload": {"id": SESSION_ID}}]

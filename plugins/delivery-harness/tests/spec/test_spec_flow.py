@@ -774,6 +774,60 @@ class CheckFlowTests(unittest.TestCase):
             spec_flow.cmd_advance(args(root=str(self.root), to="CHECK_SOURCE_RESOLVED", expected_revision=None))
         self.assertEqual("check_artifact_incomplete", error.exception.code)
 
+    def test_placeholder_cut_reports_the_full_count(self) -> None:
+        self.initialize()
+        with self.assertRaises(spec_flow.FlowError) as error:
+            spec_flow.cmd_advance(args(root=str(self.root), to="CHECK_SOURCE_RESOLVED", expected_revision=None))
+        details = error.exception.payload()
+        name = details["artifact"]
+        template = (spec_flow.ASSET_ROOT / "check-source.template.md")
+        present = set(spec_flow.PLACEHOLDER_RE.findall((self.root / name).read_text(encoding="utf-8")))
+        expected = sorted(set(spec_flow.PLACEHOLDER_RE.findall(template.read_text(encoding="utf-8"))) & present)
+        self.assertGreater(len(expected), 5, "fixture must exceed the display cut")
+        self.assertEqual(5, len(details["placeholders"]))
+        self.assertEqual(len(expected), details["placeholder_count"])
+
+    def many_uncovered_risks_check(self) -> dict:
+        check = minimal_check()
+        for index in range(2, 32):
+            risk = minimal_risk(f"RISK-{index:03d}")
+            risk["cases"] = []
+            check["risks"].append(risk)
+        return check
+
+    def test_brief_ready_error_cut_reports_the_full_count(self) -> None:
+        self.initialize()
+        self.fill_authored_artifacts()
+        self.write_check()
+        for state in ("CHECK_SOURCE_RESOLVED", "CHECK_CHANGE_ANALYZED", "CHECK_SURFACE_MAPPED", "CHECK_RISK_ITERATING"):
+            spec_flow.cmd_advance(args(root=str(self.root), to=state, expected_revision=None))
+        self.record_passes(4)
+        for state in ("CHECK_CASES_DRAFTED", "CHECK_CASES_REVIEWED", "CHECK_ENVIRONMENT_PLANNED"):
+            spec_flow.cmd_advance(args(root=str(self.root), to=state, expected_revision=None))
+        self.write_check(self.many_uncovered_risks_check())
+        total = len(spec_flow.evaluate_check(self.root, spec_flow.read_session(self.root))["errors"])
+        self.assertGreater(total, 20)
+        with self.assertRaises(spec_flow.FlowError) as error:
+            spec_flow.cmd_advance(args(root=str(self.root), to="CHECK_BRIEF_READY", expected_revision=None))
+        payload = error.exception.payload()
+        self.assertEqual("check_not_ready", payload["error"])
+        self.assertEqual(20, len(payload["errors"]))
+        self.assertEqual(total, payload["error_count"])
+
+    def test_authorize_error_cut_reports_the_full_count(self) -> None:
+        self.reach_brief_ready()
+        self.write_check(self.many_uncovered_risks_check())
+        total = len(spec_flow.evaluate_check(self.root, spec_flow.read_session(self.root))["errors"])
+        self.assertGreater(total, 20)
+        with self.assertRaises(spec_flow.FlowError) as error:
+            spec_flow.cmd_check_authorize(
+                args(root=str(self.root), actor="human", scope="safe", note="", acknowledge="", expected_revision=None)
+            )
+        payload = error.exception.payload()
+        self.assertEqual("check_not_ready", payload["error"])
+        self.assertEqual(20, len(payload["errors"]))
+        self.assertEqual(total, payload["error_count"])
+
     def test_iteration_stop_rule_gates_case_drafting(self) -> None:
         self.initialize()
         self.fill_authored_artifacts()
