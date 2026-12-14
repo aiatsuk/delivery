@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -120,6 +121,19 @@ class PlanFieldTests(unittest.TestCase):
                 step, _ = w.task_routing(table, task, no_overrides)
                 self.assertEqual(task["tier"], step["tier"])
                 self.assertTrue(step["model"], step)
+
+    def test_the_skill_asks_before_spending_only_on_overrides_the_loop_accepts(self):
+        # The approval line in SKILL.md must name actions, not an undefined "cost authority": each override it
+        # lists has to be a real flag of `workflow_steps.py args`.
+        text = " ".join((ROOT / "skills/delivery/SKILL.md").read_text().split())
+        self.assertNotIn("cost authority", text)
+        start = text.index("ask once before spending beyond what the plan routes")
+        line = text[start:text.index(".", start)]
+        named = sorted(set(re.findall(r"`(--[a-z-]+)`", line)))
+        self.assertEqual(["--effort", "--lens", "--model", "--review-effort", "--review-model"], named)
+        accepted = {option for action in w.parser()._subparsers._group_actions[0].choices["args"]._actions
+                    for option in action.option_strings}
+        self.assertLessEqual(set(named), accepted)
 
 
 class ArgsRoutingTests(RunFixture):

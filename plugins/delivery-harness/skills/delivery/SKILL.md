@@ -119,7 +119,11 @@ independent review of the integrated diff at tier 3. Reviewing every task as wel
 nearly doubles the cost for no defect found in the measured runs. The coordinator
 and untiered tasks keep the configured model; a model the user selects overrides
 the tiers.
-Ask once if required capabilities or cost authority are missing.
+If the host lacks a capability the run needs (agent spawning, the workflow runtime,
+`gh` for publication), say which one and ask once how to proceed. Unless the user
+chose it, ask once before spending beyond what the plan routes: a model or effort
+above a task's tier (`--model`, `--effort`, `--review-model`, `--review-effort`) or
+lenses beyond those the risk tags add (`--lens`).
 
 Choose the path first: `scripts/workflow_steps.py --run ROOT path`. `direct` (a Small
 run with at most two independent open tasks and no risky tag) skips the loop: use the
