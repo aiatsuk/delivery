@@ -55,8 +55,19 @@ class LoopTests(RunFixture):
         self.assertEqual([], out["unknownPhases"])
         return out
 
+    def raw_loop(self, flow_args, run_id="wf_loop-0001"):
+        journal = self.host_root / "fixture-project" / "fixture-session" / "subagents" / "workflows" / run_id
+        with tempfile.TemporaryDirectory() as tmp:
+            scenario = Path(tmp) / "scenario.json"
+            scenario.write_text(json.dumps({"args": flow_args, "journal": str(journal), "agents": {}}))
+            proc = subprocess.run([NODE, str(HARNESS), str(LOOP), str(scenario)], capture_output=True, text=True, timeout=600)
+        return proc.returncode, json.loads(proc.stdout)
+
     def labels(self, out):
         return [call["label"] for call in out["calls"]]
+
+    def prompt(self, out, label):
+        return next(call["prompt"] for call in out["calls"] if call["label"] == label)
 
     def result(self, out, task="value"):
         return next(item for item in out["result"]["tasks"] if item["id"] == task)
@@ -75,7 +86,32 @@ class LoopTests(RunFixture):
         self.assertEqual(("delivery", ["--run", str(self.root.resolve())]), (flow["authority"]["name"], flow["authority"]["helper"][2:]))
         [task] = flow["tasks"]
         self.assertEqual((["value.txt"], None, ["conformance", "adversary"]), (task["scope"], task["chain"][0]["model"], [l["key"] for l in task["lenses"]]))
-        self.assertEqual(["dispatch_id", "summary", "tests", "limitations", "tree"], flow["schemas"]["report"]["required"])
+        self.assertEqual(["dispatch_id", "summary", "tests", "limitations", "not_done", "questions", "tree"],
+                         flow["schemas"]["report"]["required"])
+
+    def test_the_loop_refuses_args_of_another_version_before_any_step(self):
+        self.begin()
+        flow = self.steps("args")
+        version = flow["version"]
+        before = (self.root / "run.json").read_bytes()
+        for other in ("0.12.0", "", None):
+            with self.subTest(version=other):
+                code, out = self.raw_loop({**flow, "version": other})
+                self.assertNotEqual(0, code)
+                shown = "null" if other is None else other
+                self.assertIn(f"this workflow script is version {version} but the args come from skill version {shown}:", out["error"])
+                self.assertEqual([], out["calls"])
+        self.assertEqual(before, (self.root / "run.json").read_bytes(), "a refused version must not touch the run")
+
+    def test_loop_version_reads_the_shipped_loop_and_refuses_a_loop_without_one(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import workflow_steps
+        self.assertEqual(re.search(r"^const SCRIPT_VERSION = '([^']+)'$", LOOP.read_text(), re.M).group(1), workflow_steps.loop_version())
+        with tempfile.TemporaryDirectory() as tmp:
+            bare = Path(tmp) / "orchestrate-execute.js"
+            bare.write_text("export const meta = {}\n")
+            with mock.patch.object(workflow_steps, "LOOP", bare), self.assertRaises(workflow_steps.StepError):
+                workflow_steps.loop_version()
 
     def test_a_task_without_a_risky_tag_is_verified_on_its_gates_without_a_review(self):
         self.begin()
@@ -135,10 +171,17 @@ class LoopTests(RunFixture):
 
     def test_a_red_gate_is_reworked_under_the_engine_budget(self):
         self.begin()
-        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}}],
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}, "report": {"not_done": ["The value is a guess."]}}],
                                              "rework:value:L0r1": [{"write": {"value.txt": "after\n"}}]})
         self.assertEqual("PASS", self.result(out)["status"], self.result(out).get("reason"))
         self.assertIn("return:value:r0", self.labels(out))
+        rework = self.prompt(out, "rework:value:L0r1")
+        # The gate step sets no attempt_dir, so the prompt names no log folder.
+        self.assertIn("Gate output (the last lines of each failing command):", rework)
+        self.assertNotIn("full logs in", rework)
+        self.assertIn("summary: Scripted fixture implementer", rework)
+        # Open items come from the last implementer report, not the first one.
+        self.assertEqual({"not_done": [], "questions": []}, self.result(out)["open"])
         owner = e.load(self.root)["tasks"]["value"]
         self.assertEqual((1, "VERIFIED"), (owner["rework_rounds"], owner["status"]))
         self.assertEqual("code-fix", owner["rework_history"][0]["decision"])
@@ -210,10 +253,11 @@ class LoopTests(RunFixture):
 
     # ---- resuming a task the engine already holds
 
-    def interrupted(self, content="after\n"):
+    def interrupted(self, content="after\n", report=None):
         """A loop whose host session stopped after the implementer's result was imported: the engine holds REPORTED."""
         self.begin()
-        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": content}}], "gate:value:L0r0": [None]})
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": content}, "report": report or {}}],
+                                             "gate:value:L0r0": [None]})
         self.assertEqual("BLOCKED", self.result(out)["status"])
         self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0"], self.labels(out))
         owner = e.load(self.root)["tasks"]["value"]
@@ -234,7 +278,8 @@ class LoopTests(RunFixture):
         return prep
 
     def test_a_reported_task_resumes_at_the_gate_without_a_new_dispatch(self):
-        before = self.interrupted()
+        held = {"not_done": ["Docs for the value are not written."], "questions": ["Keep the trailing newline?"]}
+        before = self.interrupted(report=held)
         revision = e.load(self.root)["revision"]
         prep = self.steps("prepare", "--task", "value")
         self.assertEqual((0, "gate", before["path"], before["base_sha"]), (prep["exit_code"], prep["resume_at"], prep["worktree"], prep["head"]))
@@ -254,6 +299,13 @@ class LoopTests(RunFixture):
         review = run["reviews"][-1]
         self.assertEqual(("PASS", "workflow-journal"), (review["verdict"], review["source"]))
         self.assertTrue(all(reviewer.startswith("workflow-agent:wf_loop-0002/") for reviewer in review["reviewers"]), review["reviewers"])
+        # The reviewer is told the task resumed at the gate instead of "no report".
+        prompt = self.prompt(out, "review:value:r0:conformance")
+        self.assertIn("resumed at the gate", prompt)
+        self.assertNotIn("returned no report", prompt)
+        # The loop's open lists are empty after a resume; status shows the held report's items.
+        self.assertEqual({"not_done": [], "questions": []}, result["open"])
+        self.assertEqual(held, e.status(self.root)["tasks"]["value"]["open"])
 
     def test_a_resumed_task_with_a_red_gate_is_reworked_through_a_new_dispatch(self):
         self.interrupted("wrong\n")
@@ -264,6 +316,9 @@ class LoopTests(RunFixture):
         self.assertEqual("PASS", self.result(out)["status"], self.result(out).get("reason"))
         owner = e.load(self.root)["tasks"]["value"]
         self.assertEqual((1, "VERIFIED"), (owner["rework_rounds"], owner["status"]))
+        rework = self.prompt(out, "rework:value:L0r1")
+        self.assertIn("resumed at the gate", rework)
+        self.assertNotIn("returned no report", rework)
 
     def test_a_reported_task_changed_after_its_report_is_refused(self):
         owner = self.interrupted()
@@ -377,6 +432,20 @@ class LoopTests(RunFixture):
         owner = e.load(self.root)["tasks"]["value"]
         self.assertEqual((1, "VERIFIED"), (owner["rework_rounds"], owner["status"]))
 
+    def test_relays_and_reports_that_keep_only_required_fields_carry_a_passed_tasks_open_items(self):
+        self.begin()
+        items = {"not_done": ["The empty-input case is not handled."], "questions": ["Should value.txt keep its newline?"]}
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}, "report": items}]},
+                        relay_keeps="required")
+        result = self.result(out)
+        self.assertEqual("PASS", result["status"], result.get("reason"))
+        self.assertEqual(items, result["open"])
+        gate_result = next(call["result"] for call in out["calls"] if call["label"] == "gate:value:L0r0")
+        self.assertEqual("", gate_result["attempt_dir"])
+        owner = e.load(self.root)["tasks"]["value"]
+        self.assertEqual(items, {key: owner["report"][key] for key in items})
+        self.assertEqual(items, e.status(self.root)["tasks"]["value"]["open"])
+
     def test_a_relay_that_drops_the_optional_resume_at_blocks_without_a_second_implementer_and_a_rerun_resumes(self):
         # resume_at stays optional (workflow_steps.STEP explains why): dropping it costs one BLOCKED loop, not the task.
         self.interrupted()
@@ -441,10 +510,20 @@ class StepSchemaTests(unittest.TestCase):
             self.assertIn("blocked", schema["required"])
 
     def test_every_field_the_loop_reads_from_a_gate_or_finish_is_in_its_schema(self):
+        self.assertIn("attempt_dir", self.reads(["gate"]))
         self.assert_listed(self.steps.GATE, self.reads(["gate"]))
         self.assert_listed(self.steps.FINISH, self.reads(["finish"]))
         defects = self.source[self.source.index("function gateDefects("):self.source.index("\n}\n", self.source.index("function gateDefects("))]
         self.assert_listed(self.steps.GATE["properties"]["results"]["items"], self.reads(["r"], defects))
+
+    def test_the_open_items_the_loop_reads_from_a_report_are_required_in_the_report_schema(self):
+        start = self.source.index("const openItems = ")
+        fields = self.reads(["report"], self.source[start:self.source.index("\n})\n", start)])
+        self.assertEqual({"not_done", "questions"}, fields)
+        self.assert_listed(self.steps.REPORT, fields)
+        for key in fields:
+            self.assertEqual({"type": "array", "items": self.steps.TEXT}, self.steps.REPORT["properties"][key])
+            self.assertIn(key, self.steps.REPORT_FORMAT)
 
     def test_the_loop_uses_only_schemas_the_args_ship(self):
         authority = self.source[self.source.index("function record("):]
@@ -467,7 +546,8 @@ class StepClassificationTests(unittest.TestCase):
                 mock.patch.object(self.steps, "delivery", return_value=(False, {"code": "resource_recovery_required", "message": "recover job"})):
             out = self.steps.step_gate(self.args)
         self.assertIn("resource_recovery_required", out["blocked"])
-        self.assertEqual({"exit_code", "tail", "tree", "head", "results", "unstaged", "untracked", "outside_scope", "blocked"}, set(out))
+        self.assertEqual(set(self.steps.GATE["required"]), set(out))
+        self.assertEqual("", out["attempt_dir"])
 
     def test_the_gate_step_passes_each_planned_gate_timeout(self):
         gates = [{**gate(), "timeout": 1200}, gate()]
@@ -572,7 +652,7 @@ class StepClassificationTests(unittest.TestCase):
                 mock.patch.object(self.steps, "git", return_value=(0, "tree\n")), \
                 mock.patch.object(self.steps, "worktree_state", return_value=clean):
             out = self.printed(["--run", "/run", "gate", "--task", "value"])
-        self.assertEqual((0, ""), (out["exit_code"], out["blocked"]))
+        self.assertEqual((0, "", ""), (out["exit_code"], out["blocked"], out["attempt_dir"]))
         self.assertTrue(set(self.steps.GATE["required"]) <= set(out))
         with mock.patch.object(self.steps, "task_owner", return_value={"status": "REWORK", "path": "/wt"}), \
                 mock.patch.object(self.steps, "git", return_value=(0, "tree\n")), \
@@ -595,6 +675,7 @@ class StepClassificationTests(unittest.TestCase):
                     mock.patch.object(self.steps, "worktree_state", return_value={"unstaged": [], "untracked": [], "outside_scope": []}):
                 out = self.steps.step_gate(self.args)
             self.assertEqual(1, called.call_count, "the gate step stops at the first red gate")
+            self.assertEqual((1, ""), (out["exit_code"], out["attempt_dir"]))
             return out["tail"].splitlines(), str(log)
 
     def test_a_red_gate_tail_says_when_earlier_log_lines_were_cut_and_where_the_full_log_is(self):
@@ -623,6 +704,33 @@ class StepClassificationTests(unittest.TestCase):
         self.assertEqual(2, code)
         for schema in (self.steps.GATE, self.steps.FINISH, self.steps.STEP):
             self.assertTrue(set(schema["required"]) <= set(out), schema["required"])
+        self.assertEqual("", out["attempt_dir"])
+
+
+class ReportOpenItemsTests(unittest.TestCase):
+    """The engine's report check for the optional open items, and what status shows."""
+
+    def report(self, **extra):
+        return {"summary": "Changed the value.", "source_event": "fixture-event", "tests": [], "limitations": [], **extra}
+
+    def test_missing_or_empty_open_items_are_accepted(self):
+        e.validate_report(self.report())
+        e.validate_report(self.report(not_done=[], questions=[]))
+        e.validate_report(self.report(not_done=["Docs are not written."], questions=["Keep the newline?"]))
+
+    def test_malformed_open_items_are_refused(self):
+        cases = [({"not_done": "Docs are not written."}, "invalid_report"), ({"questions": None}, "invalid_report"),
+                 ({"not_done": [""]}, "missing_text"), ({"questions": ["   "]}, "missing_text"), ({"not_done": [3]}, "missing_text")]
+        for extra, code in cases:
+            with self.subTest(extra=extra), self.assertRaises(e.RunError) as refused:
+                e.validate_report(self.report(**extra))
+            self.assertEqual(code, refused.exception.code)
+
+    def test_status_open_items_are_empty_without_a_report_or_items(self):
+        empty = {"not_done": [], "questions": []}
+        self.assertEqual(empty, e.open_items(None))
+        self.assertEqual(empty, e.open_items(self.report()))
+        self.assertEqual({"not_done": ["x"], "questions": []}, e.open_items(self.report(not_done=["x"])))
 
 
 if __name__ == "__main__":

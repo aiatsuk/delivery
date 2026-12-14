@@ -1,0 +1,41 @@
+{
+  "source_revision": "0331608054e158c03d8cd2ab28049fdbdcbac252",
+  "disposition": "integrated",
+  "rationale": "Pin moved from 0.12.0 (307c23f) to 0331608, the merge of orchestrate 0.13.0 on main, tagged v0.13.0. 0.13.0 returns an `open` object ({not_done, questions} of the last implementer report) on every PASS, rewords the rework prompt (the gate output is the last lines of each failing command; the full-log folder is named only when the gate sets attempt_dir; a build defect points at that output) and tells the reviewers and rework implementer of a task resumed at the gate that the authority holds its report (skill/references/authority.md). The shipped workflows/orchestrate-execute.js is the pinned upstream file byte for byte (SCRIPT_VERSION 0.13.0); workflow_steps.py args reads the version from it, so the handshake holds. Adopted: workflow_steps.REPORT requires not_done and questions (arrays of text, [] for none) and REPORT_FORMAT asks for them; run_engine.validate_report accepts them as optional arrays of text on any report (a direct-path worker is not asked for them) and nothing in the engine decides on them, so an implementer can admit more but claim nothing more; run_engine.status shows them per task under open, which is where a task resumed at the gate (whose loop lists are empty) has its items. The gate schema requires attempt_dir and the gate step prints \"\" on every path (success, red gate, refusal, unexpected error): the engine keeps all gate logs of a run in one shared evidence folder, not one per attempt, and the tail already names a cut log's full path, so naming the folder would point at unrelated logs. SKILL.md asks the coordinator to integrate, answer or follow up every open item before ready; host-execution.md describes the report fields, open, attempt_dir and the resumed-task wording. The test harness now passes implementer reports through their schema like relay answers. Not adopted: the finishing-work block for the top rung in the upstream host reference (Delivery runs one step per task with no top rung), the usage-script and plan-example paths in SKILL.md and the install.sh --repo AGENTS.md text (none are shipped); routing.json is unchanged upstream. Factory 1.1.1's obstacle rule also lands in SKILL.md (see the factory record).",
+  "reviewer": "Not yet independently reviewed. Written on December 14, 2026 by the implementer of the 1.10.0 re-pin, which also ran the tests below; an independent reviewer that did not write the change must inspect the final diff and this record before release, the result is recorded here before merge, and `tools/upstreams.py record` must be rerun if either changes. Review prose does not authenticate identity.",
+  "upstream_paths": [
+    "skill/workflows/orchestrate-execute.js",
+    "skill/references/authority.md",
+    "skill/scripts/plan.py",
+    "skill/SKILL.md",
+    "skill/routing.json"
+  ],
+  "integration_paths": [
+    "plugins/delivery-harness/PROVENANCE.md",
+    "plugins/delivery-harness/README.md",
+    "plugins/delivery-harness/scripts/validate_bundle.py",
+    "plugins/delivery-harness/skills/delivery/SKILL.md",
+    "plugins/delivery-harness/skills/delivery/references/analyzer-checks.md",
+    "plugins/delivery-harness/skills/delivery/references/host-execution.md",
+    "plugins/delivery-harness/skills/delivery/references/run-contract.md",
+    "plugins/delivery-harness/skills/delivery/scripts/analyzer_delta.py",
+    "plugins/delivery-harness/skills/delivery/scripts/delivery.py",
+    "plugins/delivery-harness/skills/delivery/scripts/gate_jobs.py",
+    "plugins/delivery-harness/skills/delivery/scripts/git_ops.py",
+    "plugins/delivery-harness/skills/delivery/scripts/run_engine.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_journal.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_steps.py",
+    "plugins/delivery-harness/skills/delivery/workflows/orchestrate-execute.js",
+    "plugins/delivery-harness/tests/test_execution_control.py",
+    "plugins/delivery-harness/tests/test_gate_jobs.py",
+    "plugins/delivery-harness/tests/test_git_ops.py",
+    "plugins/delivery-harness/tests/test_orchestrate_update.py",
+    "plugins/delivery-harness/tests/test_publisher.py",
+    "plugins/delivery-harness/tests/test_run_engine.py",
+    "plugins/delivery-harness/tests/test_workflows.py",
+    "plugins/delivery-harness/tests/workflow_harness.js",
+    "plugins/delivery-harness/skills/delivery/routing.json",
+    "plugins/delivery-harness/tests/test_routing.py"
+  ],
+  "tests": "On December 14, 2026 with the pins orchestrate 0331608, factory fa8de75, spec-driven-development c9f5c02 and product-driven-development b885681 and the 1.10.0 content, on a heavily loaded machine, each command run on its own with its exit code captured: tests.test_workflows 49 tests OK in 142 s (exit 0), including the new tests: the loop refuses args of another version (0.12.0, empty, null) before any step and without touching the run; loop_version reads the shipped loop and refuses a loop without SCRIPT_VERSION; the report schema requires every open-item field the loop reads; the gate schema requires attempt_dir and the gate step prints it as \"\" on success, a red gate, a refusal and an unexpected error; relays and implementer reports that keep only required fields still carry a passed task's open items to the PASS result, the engine's stored report and status; a red-gate rework prompt names no log folder and the PASS carries the last report's open items; a task resumed at the gate tells its reviewer and its rework implementer that it resumed there, returns empty open lists and status shows the held report's items; the engine refuses malformed open items and accepts missing ones. Removing attempt_dir from the gate schema's required list, or not_done from the report schema's, makes the matching schema test fail (probe in memory, files unchanged). tests.test_run_engine 50 tests OK in 146 s (exit 0); tests.test_routing 39 tests OK (exit 0); tests.spec.test_spec_flow 90 tests OK (exit 0, the three new count tests included); tests.product_memory.test_session_evidence 44 tests OK (exit 0, the new reason tests included); the tools suite (python3 -S -B -m unittest discover -s tools/tests -q) 33 tests OK (exit 0). Package export (tools/package.py to a new directory outside the checkout, exit 0), its validate_bundle.py (ok, no errors) and delivery.py doctor (ok) run from outside the repository, the exported loop equal to the pinned upstream file, and the three fast test classes of tests/test_workflows.py inside the exported package (19 tests OK). Not run locally: the full plug-in catalog (left to the pull request's checks) and any live workflow-host run. This record does not authenticate test execution."
+}

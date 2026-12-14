@@ -2265,6 +2265,7 @@ def require_filled(root: Path, name: str, template_name: str) -> None:
             f"{name} still contains template placeholders.",
             artifact=name,
             placeholders=remaining[:5],
+            placeholder_count=len(remaining),
         )
 
 
@@ -2294,6 +2295,7 @@ def advance_check_guard(root: Path, session: dict[str, Any], target: str) -> Non
                 "check_not_ready",
                 "The check package does not satisfy its own coverage and quality rules.",
                 errors=evaluation["errors"][:20],
+                error_count=len(evaluation["errors"]),
             )
 
 
@@ -2512,7 +2514,12 @@ def cmd_check_authorize(args: argparse.Namespace) -> dict[str, Any]:
             )
         evaluation = evaluate_check(root, session)
         if evaluation["errors"]:
-            raise FlowError("check_not_ready", "Resolve validation errors before executing.", errors=evaluation["errors"][:20])
+            raise FlowError(
+                "check_not_ready",
+                "Resolve validation errors before executing.",
+                errors=evaluation["errors"][:20],
+                error_count=len(evaluation["errors"]),
+            )
         for name in CHECK_AUTHORED_FILES:
             template = next(source for source, target in CHECK_TEMPLATE_TARGETS.items() if target == name)
             require_filled(root, name, template)

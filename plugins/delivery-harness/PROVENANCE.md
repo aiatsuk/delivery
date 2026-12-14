@@ -8,10 +8,10 @@ See NOTICE.md for ownership and licensing boundaries; no blanket license is asse
 
 | Source | Version inspected | What is retained |
 | --- | --- | --- |
-| spec-driven-development | 1.1.2 (5e6f35b6d02c68fdc00660806840496a73239538) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
-| product-driven-development | 0.5.0 (ebe92fbdda305fbf117badb16fecff233d5de287) | Markdown model and bounded session evidence helper/tests; provenance below |
-| ai-factory | 1.1.0 (b1af15e1a89a19a8d2335fd2f7777908daea5b1b) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
-| orchestrate | 0.12.0 (307c23fb09cb1fd345f676bea7b48bc6d24ce0d0) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
+| spec-driven-development | 1.1.3 (c9f5c0234337c7f298f3c720628293b717d88631) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
+| product-driven-development | 0.5.2 (b885681220f38e476f3111a856642480827561a3) | Markdown model and bounded session evidence helper/tests; provenance below |
+| ai-factory | 1.1.1 (fa8de75dc1087317ef6050cd81be6fd17353c01d) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
+| orchestrate | 0.13.0 (0331608054e158c03d8cd2ab28049fdbdcbac252) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
 | platform-change-flow | repository/local skill inspected September 13, 2026 | Fresh main, new worktrees/branches, reviewed PR/rebase merge and conservative cleanup |
 
 No license file was present in the inspected spec/product/factory repositories. No
@@ -22,7 +22,7 @@ Names here identify source workflows and supported hosts, not repository authors
 
 The public spec/product/factory pins match the source skill trees previously used
 for the integration byte-for-byte. Orchestrate is selectively reviewed through
-0.12.0 as described below. Source pins alone do not replace runtime implementations
+0.13.0 as described below. Source pins alone do not replace runtime implementations
 or imply adoption of later upstream updates.
 
 ## Specification engine bundle (spec-driven-development 1.0.0)
@@ -272,3 +272,37 @@ the integrated review before `ready`, now at tier 3's review lens. Not adopted: 
   finding decision and `authorize --scope decision` do, and owner approval for protected or
   high-risk areas returns to the Technical Gate, as critical-area escalation does here. Nothing
   changes in this bundle.
+
+## Upstream sync (1.10.0)
+
+- Orchestrate 0.13.0 (0331608) gives every PASS an `open` object with the last implementer
+  report's `not_done` and `questions`, corrects the rework prompt (the gate output is the last lines
+  of each failing command, and the full-log folder is named only when the gate sets `attempt_dir`)
+  and tells the reviewers and rework implementer of a task resumed at the gate that the authority
+  holds its report. The shipped `workflows/orchestrate-execute.js` is the pinned upstream file byte
+  for byte (`SCRIPT_VERSION` 0.13.0), and `workflow_steps.py args` reads that version from it.
+  Adopted here: the report schema requires `not_done` and `questions` (arrays of text, `[]` for none)
+  and its format asks for them; the engine's `validate_report` accepts them as optional arrays of text
+  (a direct-path worker is not asked for them), stores them with the report and decides nothing on
+  them; `status` shows them per task under `open`, which is where a resumed task's items are read.
+  The gate step prints `attempt_dir` as `""`, since the engine keeps every gate log of a run in one
+  shared evidence folder and the tail already names a cut log's full path. SKILL.md asks the
+  coordinator to integrate, answer or follow up every open item before `ready`. Not adopted: the
+  finishing-work block for the top rung (Delivery runs one step per task with no top rung), the
+  usage-script paths, the plan example pointer and the `install.sh --repo` text (none are shipped).
+- AI Factory 1.1.1 (fa8de75) diagnoses an ordinary obstacle before calling it a blocker and names a
+  deliberately withheld thing instead of working around it; SKILL.md now says the same for the
+  coordinator, within the run's authority and budgets (a red task gate still goes to rework). Its
+  final reviewer at `high` effort already holds: the integrated review runs at tier 3's review effort
+  (`high`). The small and medium flow frontmatter is not vendored.
+- Spec-driven-development 1.1.3 (c9f5c02) adds the full count next to a cut list in three error
+  payloads: `placeholder_count` beside `placeholders` (`check_artifact_incomplete`) and `error_count`
+  beside `errors` (`check_not_ready`, at the brief gate and at authorization). The change and its
+  three tests are adopted in `internal/spec/scripts/spec_flow.py` and `tests/spec/test_spec_flow.py`.
+  The skill and `host-integration.md` text about separate agents is not bundled.
+- Product-driven-development 0.5.2 (b885681): `session_evidence.py` gives an `invalid_request` about
+  the query or the arguments a `reason` (`query_empty`, `query_too_long`, `query_looks_sensitive`,
+  `arguments`), checking a secret-shaped query before its length, and never echoes the query. The
+  helper change, its reference line and its tests are adopted; the local path-safety fix stays. 0.5.1
+  only pinned `model: sonnet` and `effort: medium` in the skill frontmatter, which is not vendored and
+  which 0.5.2 replaces with `model: inherit`, as this bundle's skill already sets.

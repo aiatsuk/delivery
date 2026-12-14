@@ -91,7 +91,8 @@ another version; refresh the saved copy after an update.
    runs ordinary engine commands, through relay agents: `prepare` (`task-prepare`, or
    `resume_at: "gate"` for a REPORTED task, described below),
    `dispatch` (`task-register --via-workflow`), the implementer (labels `impl:T:L0`,
-   `rework:T:L0r<n>`; its report carries the dispatch ID and the staged tree),
+   `rework:T:L0r<n>`; its report carries the dispatch ID, the staged tree and its open
+   items `not_done` and `questions`),
    `collect` (`task-import`; a missing, malformed, out-of-scope or tree-mismatched
    result is abandoned with `task-abandon`, which counts as a support round, while a
    journal, host-root or run problem blocks), `gate` (each planned gate with
@@ -100,11 +101,16 @@ another version; refresh the saved copy after an update.
    (`task-rework --decision code-fix` with `file|kind` finding keys),
    `review-open` (`review-token` per lens), one reviewer per lens returning its
    token, `review-close` (`review-import` of every lens; the engine's verdict wins),
-   and `finish` (the engine's exported patch). A task without lenses goes from a green
+   and `finish` (the engine's exported patch). The gate step prints `attempt_dir` as
+   `""`: the engine keeps all gate logs of a run in one evidence folder, and the tail
+   names a cut log's full path, so a rework prompt names no log folder. A task without lenses goes from a green
    gate straight to `finish`, which runs `accept`: the engine verifies the task on its
    gates, or refuses a task with a risky tag (`review_required`), which blocks it. Any engine block, spent budget,
    non-converging finding or invalidated attempt ends the task BLOCKED with the
-   engine's reason; the coordinator decides as for a manual run.
+   engine's reason; the coordinator decides as for a manual run. A PASS carries
+   `open`: the last implementer report's `not_done` and `questions`, which a green gate
+   does not answer. After a resume at the gate both lists are empty in the loop result,
+   since the engine holds that report; `status` shows its items under `tasks.<id>.open`.
 3. Journal rules: `task-import` finds the one result carrying the dispatch ID in
    the host journal (`~/.claude/projects/<project>/<session>/subagents/workflows/<runId>/journal.jsonl`,
    or `--journal PATH`), requires its earlier `started` line and the agent's
@@ -151,7 +157,8 @@ resumes a REPORTED task (its implementer's result was imported, then the host
 session or loop stopped, even after its gates ran) at the gate: `prepare` returns
 `resume_at: "gate"`, and the loop reruns the gates on the current content, then the
 review, rework and finish steps as usual, without a new dispatch or implementer. The
-reviewers of that round see no implementer claims and verify the staged diff alone.
+reviewers (and a rework implementer) of that round are told the task resumed at the gate
+and that the engine holds its report, and verify the staged diff alone.
 `prepare` still refuses, without changing the run, a REPORTED task whose worktree
 changed since its report or whose content carries an unanswered FAIL, harvested or
 still only in a host journal (send it back with `task-rework`), a REPORTED task while
@@ -202,7 +209,9 @@ missing, not “probably passed.”
 `summary`, `dispatch_id` and `source_event` are strings. `tests` can be a concise
 string, an array of strings, or command/outcome objects; `limitations` can be a
 string or an array of strings. Empty arrays explicitly mean no tests ran or no
-limitations were observed; they never count as passing mechanical gates. Prefer:
+limitations were observed; they never count as passing mechanical gates. Optional
+`not_done` and `questions` are arrays of strings (unfinished parts, decisions the
+worker needs); `status` shows them per task under `open`. Prefer:
 
 ```json
 {

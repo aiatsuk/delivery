@@ -26,7 +26,7 @@ export const meta = {
 
 // Kept equal to the skill version by tests/test_version.py; a saved copy that install.sh did not
 // refresh refuses args produced by another version of plan.py.
-const SCRIPT_VERSION = '0.12.0'
+const SCRIPT_VERSION = '0.13.0'
 
 const A = args
 if (!A || typeof A !== 'object' || !Array.isArray(A.tasks) || !A.schemas || !(A.scripts || A.authority)) {
@@ -147,6 +147,12 @@ function claims(report) {
   return list([...summary, ...files, ...tests, ...limits]) || '- (the implementer listed no changes)'
 }
 
+// What the last implementer said it left undone or wants to ask; a green gate does not answer these.
+const openItems = report => ({
+  not_done: report && Array.isArray(report.not_done) ? report.not_done : [],
+  questions: report && Array.isArray(report.questions) ? report.questions : [],
+})
+
 function limits(t) {
   return `Hard limits: work only inside the worktree ${q(t.worktree)} (branch ${t.branch}) and never cd outside it. ` +
     'Do not commit, push, open pull requests or upload anything. Run only the scoped gate commands the spec lists; ' +
@@ -182,12 +188,14 @@ function implementPrompt(t, step, history, dispatch) {
 }
 
 function reworkPrompt(t, step, report, gate, defects, round, dispatch) {
-  const failing = gate && gate.exit_code !== 0 ? `\n\nGate output (verbatim):\n${gate.tail}` : ''
+  const failing = gate && gate.exit_code !== 0
+    ? `\n\nGate output (the last lines of each failing command${gate.attempt_dir ? `; full logs in ${gate.attempt_dir}` : ''}):\n${gate.tail}` : ''
   return `${role('implementer')}You are the tier ${step.tier} implementer for rework round ${round} of task ${t.id} (${t.title}).\n` +
     `${specLine(t)} Its Definition of done is unchanged.\n` +
     `The previous attempt, whose changes are staged in the worktree, reported:\n${claims(report)}\n\n` +
     `These defects must be fixed (quoted from the gate and the independent review):\n` +
-    list(defects.map(d => `${d.file}${d.line ? ':' + d.line : ''}: ${d.summary} (${d.kind}, ${d.severity}). Scenario: ${d.scenario}`)) +
+    list(defects.map(d => `${d.file}${d.line ? ':' + d.line : ''}: ${d.summary} (${d.kind}, ${d.severity}). ` +
+      (d.kind === 'build' && failing ? 'Output: see the gate output below.' : `Scenario: ${d.scenario}`))) +
     `${failing}\n\n${limits(t)}\n\n${REPORT_FORMAT}${dispatchLine(dispatch)}`
 }
 
@@ -317,6 +325,7 @@ async function runTask(t, dependencies) {
           return outcome('PASS', '', {
             tier: step.tier, level, rounds: round, gate, reviews,
             patch: finish.patch, sha256: finish.sha256, tree: finish.tree, files: finish.files, history,
+            open: openItems(report),
           })
         }
       }
@@ -390,12 +399,15 @@ async function runGoverned(t, dependencies) {
     worktree_id: prep.worktree_id || t.worktree_id, spec_sha256: prep.spec_sha256 || t.spec_sha256 }
   const step = t.chain[0]
   const history = []
-  let report = null
+  // On a resume at the gate the authority holds this attempt's report; say so instead of "no report".
+  let report = resume === 'gate'
+    ? { summary: 'resumed at the gate: the authority holds this attempt\'s report; verify the staged diff itself' }
+    : null
   let gate = null
   let defects = []
   let previous = null
   for (let round = 0; ; round++) {
-    // A resumed task has no report in this run; reviewers then verify the staged diff without claims.
+    // A resumed task has no report in this run; reviewers are told so and verify the staged diff itself.
     const resumed = round === 0 && resume === 'gate'
     let got = { accepted: true }
     if (!resumed) {
@@ -458,7 +470,8 @@ async function runGoverned(t, dependencies) {
           }
           if (finish.tree !== gate.tree) return outcome('BLOCKED', 'the staged tree changed between the gate and the export (a reviewer or another process wrote to the worktree)', { history })
           return outcome('PASS', '', { tier: step.tier, level: 0, rounds: round, gate, reviews,
-            patch: finish.patch, sha256: finish.sha256, tree: finish.tree, files: finish.files, history })
+            patch: finish.patch, sha256: finish.sha256, tree: finish.tree, files: finish.files, history,
+            open: openItems(report) })
         }
         defects = verdict.defects
       }

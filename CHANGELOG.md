@@ -1,5 +1,39 @@
 # Changes
 
+## 1.10.0
+
+Upstream sync: orchestrate 0.13.0, AI Factory 1.1.1, spec-driven-development 1.1.3,
+product-driven-development 0.5.2.
+
+- Pin orchestrate 0.13.0 (0331608, tag v0.13.0); the shipped loop is the upstream 0.13.0 file
+  (`SCRIPT_VERSION` 0.13.0). Saved copies of the loop must be refreshed, since the loop refuses
+  arguments of another version: orchestrate 0.13.0 and Delivery 1.10.0 share
+  `orchestrate-execute.js` and must be installed together.
+- A passed task now brings back what its implementer left open. The implementer report schema
+  requires `not_done` and `questions` (`[]` for none), the loop returns them on each PASS as `open`,
+  and `status` shows them per task under `open`. After a resume at the gate the loop's lists are
+  empty (the engine holds that report), so read them from `status`. The coordinator integrates,
+  answers or follows up each one before `ready`; a green gate does not answer them. The engine
+  accepts them as optional arrays of text on any report and decides nothing on them.
+- The gate step prints `attempt_dir` as `""` and the gate schema requires it. The engine keeps all
+  gate logs of a run in one evidence folder, not one per attempt, and the tail already names a cut
+  log's full path, so the rework prompt names no log folder.
+- The rework prompt says its gate output is the last lines of each failing command, and the
+  reviewers and rework implementer of a task resumed at the gate are told it resumed there and that
+  the engine holds its report, instead of "the previous attempt returned no report".
+- SKILL.md: diagnose a failed helper, command or background job before calling it a blocker; work
+  through an ordinary obstacle within the run's authority and budgets, block on what remains after
+  one retry, and name anything deliberately withheld instead of working around it (AI Factory 1.1.1).
+- Spec engine (spec-driven-development 1.1.3): `check_not_ready` carries `error_count` beside the
+  first 20 `errors`, and `check_artifact_incomplete` carries `placeholder_count` beside the first five
+  `placeholders`.
+- Session evidence helper (product-driven-development 0.5.2): an `invalid_request` about the query
+  or the arguments carries a `reason` (`query_empty`, `query_too_long`, `query_looks_sensitive`,
+  `arguments`); a secret-shaped query is reported as sensitive even when it is also too long. The
+  error and exit codes are unchanged and the query is never echoed.
+- The test harness passes implementer reports through their schema like relay answers, so the
+  required-only relay mode also checks what an implementer report keeps.
+
 ## 1.9.1
 
 Relay steps keep their answer, clearer refusals and gate output (audit of December 13, 2026).

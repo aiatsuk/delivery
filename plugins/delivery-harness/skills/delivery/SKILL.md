@@ -184,6 +184,10 @@ On the `direct` path, or a host without a workflow runtime, for each dependency-
 
 Parallelize only independent ready tasks and respect explicit resource ownership.
 You remain responsible for the whole request; a worker's PASS is not completion.
+A green gate does not answer what the worker left open: before `ready`, integrate,
+answer or list as a follow-up every `not_done` item and question of a verified task
+(the loop's PASS carries them as `open`; `status` shows them per task under `open`,
+also after a resume at the gate, where the loop's lists are empty).
 
 ## 4. Integrate and verify actual behavior
 
@@ -272,6 +276,12 @@ handles. Recover the current run instead of copying status from memory. Check
 plan drift, worktree identity, dependency receipts, logs and authority before
 continuing. Missing tools or human decisions are explicit blockers, not permission
 to bypass a stage. A BLOCKED run does not dispatch or execute work.
+Diagnose a failed helper, command or background job before calling it a blocker: an
+ordinary obstacle (a timeout under load, a busy device, a flaky fetch, a wrong command
+or path) is worked through within the run's authority and budgets, for example by
+waiting and retrying or fixing the command. What remains after that and one retry is a
+blocker. Something a person deliberately withheld or marked off-limits is named as the
+blocker, never worked around. A red task gate still goes to rework under the engine's budgets.
 For a stranded gate job, follow the run contract's process-checked recovery; never
 delete its locks or assume the resource is free because the runner disappeared.
 
