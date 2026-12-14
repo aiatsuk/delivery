@@ -34,7 +34,14 @@ class GitError(RuntimeError):
 
 _SHA = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _REMOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-_AGENT_NAME = re.compile(r"\b(?:claude|codex|grok|copilot|gpt(?:-\w+)?|gemini)\b", re.I)
+# A tool name counts when no letter touches it, so digits, `_` and `-` do not hide it (claude_code, GPT4o,
+# gpt_5), or when a case change joins it to another word (ChatGPT, ClaudeCode). A name inside a longer run
+# of letters in one case is an ordinary word (grokking, Geminids) and passes.
+_AGENT_NAME = re.compile(
+    r"(?:(?<![A-Za-z])|(?<=[a-z])(?=[A-Z]))"
+    r"(?i:chatgpt|claude|codex|grok|copilot|gpt(?:-\w+)?|gemini)"
+    r"(?:(?![A-Za-z])|(?<=[a-z])(?=[A-Z]))"
+)
 _CONTEXT_ENV = {
     "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE",

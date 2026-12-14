@@ -17,6 +17,14 @@ Relay steps keep their answer, clearer refusals and gate output (audit of Decemb
 - The commit-message refusal (`HISTORY_POLICY`) names the word it found and says that
   naming an AI agent or tool as a product the change touches counts too. SKILL.md and the
   Git delivery reference describe the same rule.
+- The commit-message and branch-name guard also finds a tool name joined to other
+  characters: digits, `_` or `-` (`claude_code`, `GPT4o`, `gpt_5`) or a case change
+  (`ChatGPT`, `ClaudeCode`), and `chatgpt` in lower case. A name inside a longer run of
+  letters in one case (`grokking`, `Geminids`) still passes.
+- SKILL.md no longer asks for an undefined "cost authority": it names the capabilities to
+  ask about (agent spawning, the workflow runtime, `gh`) and asks once before spending
+  beyond the routed plan (`--model`, `--effort`, `--review-model`, `--review-effort`,
+  `--lens`) unless the user chose it.
 - A red gate's tail says when earlier log lines were cut and where the full log is, names
   a log that could not be read, and counts the later planned gates that did not run.
 - The plan example carries `tier` and `risk`, so a plan copied from it keeps tier routing.

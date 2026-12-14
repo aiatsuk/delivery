@@ -526,6 +526,28 @@ class GitSafetyTests(unittest.TestCase):
                 self.assertEqual("Use a nonempty English change description that names no AI agent or tool.", error.message)
         git.check_message("Update the fixture value")
 
+    def test_a_tool_name_joined_to_other_characters_is_refused_and_named(self):
+        cases = {
+            "Add ChatGPT import": "ChatGPT",
+            "Add chatgpt import": "chatgpt",
+            "claude_code hook": "claude",
+            "Bump GPT4o": "GPT",
+            "Use gpt_5": "gpt",
+            "Wire the ClaudeCode adapter": "Claude",
+            "Update gpt-4o defaults": "gpt-4o",
+        }
+        for message, word in cases.items():
+            with self.subTest(message=message):
+                error = self.assert_code("HISTORY_POLICY", git.check_message, message)
+                self.assertIn(repr(word), error.message)
+                self.assertIn("even as a product the change touches", error.message)
+
+    def test_an_ordinary_word_that_contains_a_tool_name_passes(self):
+        for message in ("Explain grokking in the guide", "Add the Geminids to the calendar",
+                        "Rename gptools fixture", "Keep codexes sorted", "Update the fixture value"):
+            with self.subTest(message=message):
+                git.check_message(message)
+
     def test_initial_push_and_explicit_feature_lease(self):
         root = self.task()
         self.write(root, "one.txt", "published first\n")
