@@ -20,7 +20,10 @@ Relay steps keep their answer, clearer refusals and gate output (audit of Decemb
 - The commit-message and branch-name guard also finds a tool name joined to other
   characters: digits, `_` or `-` (`claude_code`, `GPT4o`, `gpt_5`) or a case change
   (`ChatGPT`, `ClaudeCode`), and `chatgpt` in lower case. A name inside a longer run of
-  letters in one case (`grokking`, `Geminids`) still passes.
+  letters in one case (`grokking`, `Geminids`) still passes, and so does a name directly
+  after or before a run of capitals (`GPTClient`, `OpenAICodex`). The guard checks the
+  branch name on every working operation, so a run already on a branch with a joined
+  name stops with `HISTORY_POLICY` until the branch is renamed.
 - SKILL.md no longer asks for an undefined "cost authority": it names the capabilities to
   ask about (agent spawning, the workflow runtime, `gh`) and asks once before spending
   beyond the routed plan (`--model`, `--effort`, `--review-model`, `--review-effort`,
