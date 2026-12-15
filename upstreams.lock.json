@@ -48,7 +48,7 @@
         "plugins/delivery-harness/tests/workflow_harness.js": "1b2f47ee99c5b5f2aa102cc99160fc8020b750aa942055715652607094b0389a"
       },
       "review_file": "docs/integrations/orchestrate/1.10.2-release.json",
-      "review_sha256": "25a076a328d2cf2cd29f1eb164fb0a373c4e792663d7f004286f2e0b438f19f2",
+      "review_sha256": "108d7f8c3f0d1ce2864577743184a6d5bde5d13bb2c23d3b3d1ae3bb0c01a12a",
       "reviewed_revision": "f029e66745df5973a86132b3f7e4374b15020ce0"
     },
     "product-driven-development": {
