@@ -1,0 +1,28 @@
+{
+  "source_revision": "f18d44a78b3f13718206fdff13b1e66ec1ee5d69",
+  "disposition": "integrated",
+  "rationale": "Pin moved from 1.1.1 (fa8de75) to f18d44a, tagged v1.1.2, the one commit after it. 1.1.2 changes wording in four passages and the version files; Delivery vendors no factory text, so each passage was checked against the Delivery rule that re-expresses it. (1) The Technical Gate (factory-gates, factory-medium, factory-large) now defines a 'protected or high-risk area' in place: a Large hard-trigger area in factory-classify, or a path the project's own guidance marks as protected. Not adopted as text, nothing changes: Delivery has no separate Technical Gate; its classification (SKILL.md section 2) makes the hard triggers (auth/security/privacy/payments/migrations, data loss, breaking APIs, new domains, multiple repositories, staged rollout) Large, and Large work stops for the owner's semantic approval before implementation; the repository's own instructions (AGENTS.md and its linked docs) are read before any repository action and bind first, which is where a project marks a path as protected. The 1.9.0 record's critical-area counterpart stands. (2) factory-small's hotfix commit line now applies when the user asks for the commit, in agreement with ai-factory's 'do not commit unless the user asks'. Not adopted, nothing changes: Delivery has no hotfix flow, and its `commit` runs only in READY_TO_PUBLISH or PR_OPEN under the implementation authority recorded from the user's actual request (publisher.py need_authority 'implement'). (3) factory-qa-loop gives the reason for taking tap coordinates from the UI tree dump's bounds, and (4) its adb runbook line runs the same steps through a device tool the user's or project's instructions name. Not adopted, nothing changes: Delivery ships no QA device runbook and no device-driving text; its general rule to follow system, host and repository instructions first already covers a named device tool. tests/test_flow_contract.py upstream only follows the new gate wording and is not applicable. Mapped files that changed for other reasons: run_engine.py (the task contract's staging limits, audit finding F6, recorded in orchestrate/1.10.3-staging-brief.json) and PROVENANCE.md (the ai-factory pin row, the 0.4.1 staging note and the 1.10.3 section, which states the decisions above); factory-derived rules there are untouched.",
+  "reviewer": "Not independently reviewed yet. The implementer of this change wrote the change, the records and the tests below; an independent read-only review of the final diff is to follow in a follow-up commit and will replace this field. Review prose does not authenticate identity. Upstream, the factory commit f18d44a is the merged change for 1.1.2 (its own review is stated by the requester; not re-run here).",
+  "upstream_paths": [
+    "skills/factory-gates/SKILL.md",
+    "skills/factory-medium/SKILL.md",
+    "skills/factory-large/SKILL.md",
+    "skills/factory-small/SKILL.md",
+    "skills/factory-qa-loop/SKILL.md",
+    "tests/test_flow_contract.py",
+    "CHANGELOG.md",
+    "ai-factory.json"
+  ],
+  "integration_paths": [
+    "plugins/delivery-harness/PROVENANCE.md",
+    "plugins/delivery-harness/skills/delivery/SKILL.md",
+    "plugins/delivery-harness/skills/delivery/references/host-execution.md",
+    "plugins/delivery-harness/skills/delivery/references/run-contract.md",
+    "plugins/delivery-harness/skills/delivery/scripts/delivery.py",
+    "plugins/delivery-harness/skills/delivery/scripts/run_engine.py",
+    "plugins/delivery-harness/tests/test_execution_control.py",
+    "plugins/delivery-harness/tests/test_run_adversarial.py",
+    "plugins/delivery-harness/tests/test_run_engine.py"
+  ],
+  "tests": "On December 15, 2026 with the pins orchestrate f029e66, factory f18d44a, spec-driven-development c9f5c02 and product-driven-development b885681 and the phase-one content of 1.10.3 (version files still 1.10.2), each command run on its own with its exit code captured: tests.test_workflows 59 tests OK in 160 s (exit 0), including the new LoopTests.test_implementer_prompts_and_the_task_contract_agree_with_the_loops_staging_rule, which runs Delivery's real workflow_steps.py commands through the shipped loop and the workflow test harness (a task with a red first gate and one rework) and checks that the first and the rework implementer prompts carry the loop's `git add -A` instruction followed by the new brief sentences, carry neither 'Stage exact intended files' nor 'Preserve any unexpected work', and that the task contract the prompt points at (tasks/<id>.json) lists the two new limits and not the old one. With the 1.10.2 workflow_steps.py swapped in, the test fails on both prompts; with the 1.10.2 run_engine.py swapped in, it fails on the contract (both files restored and confirmed byte-identical with cmp). tests.test_run_engine 50 tests OK in 108 s (exit 0); the tools suite (python3 -S -B -m unittest discover -s tools/tests -q) 33 tests OK (exit 0); tools/upstreams.py status and make check after recording (see the hand-back). Not run locally: the full plug-in catalog (make test as a whole), a package export smoke and any live workflow-host run. This record does not authenticate test execution."
+}

@@ -10,7 +10,7 @@ See NOTICE.md for ownership and licensing boundaries; no blanket license is asse
 | --- | --- | --- |
 | spec-driven-development | 1.1.3 (c9f5c0234337c7f298f3c720628293b717d88631) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
 | product-driven-development | 0.5.2 (b885681220f38e476f3111a856642480827561a3) | Markdown model and bounded session evidence helper/tests; provenance below |
-| ai-factory | 1.1.1 (fa8de75dc1087317ef6050cd81be6fd17353c01d) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
+| ai-factory | 1.1.2 (f18d44a78b3f13718206fdff13b1e66ec1ee5d69) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
 | orchestrate | 0.13.2 (f029e66745df5973a86132b3f7e4374b15020ce0) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
 | platform-change-flow | repository/local skill inspected September 13, 2026 | Fresh main, new worktrees/branches, reviewed PR/rebase merge and conservative cleanup |
 
@@ -104,8 +104,14 @@ Version 0.4.1 adds evaluation evidence; its runtime fixes are from 0.4.0.
 - Upstream routing measurements remain upstream observations, not evidence for
   changing this bundle's configured/inherited models. No model pins were added. (Superseded for
   implementers and reviewers by task tier routing, below.)
-- The upstream instruction to delete stray files is not adopted: preserve and
-  report unexpected work. No broad staging or cleanup authorization is introduced.
+- The upstream instruction to delete stray files reaches implementers only inside
+  their task worktree: the loop shipped verbatim since 1.3.0 tells them to stage with
+  `git add -A` and delete new scratch files there, and since 1.10.3 the brief appended
+  to it and the task contract narrow that to staging every change made inside the owned
+  paths and nothing outside them, deleting only scratch files the implementer created,
+  and preserving and reporting any other unexpected file. The engine still checks the
+  staged scope and integrates exact paths; no broad staging or cleanup authorization
+  is introduced outside a task worktree.
 
 This is a selective, tested integration, not automatic tracking of upstream or a
 claim that every original command/installer is included.
@@ -347,3 +353,26 @@ the integrated review before `ready`, now at tier 3's review lens. Not adopted: 
   moved-HEAD check could see it, so through these steps it ends BLOCKED with the engine's reason.
   Not adopted: the upstream `authority.md` lines (this bundle does not ship that reference) and the
   upstream tests (Delivery's own tests cover the same behaviour through its steps).
+
+## Upstream sync (1.10.3)
+
+- The implementer brief now agrees with the loop it is appended to. The loop tells every implementer
+  to finish with `git add -A` inside its worktree and to delete new scratch files; the brief used to
+  say "Preserve any unexpected work and report it. Stage exact intended files." right after it, and
+  the task contract repeated "Stage exact intended files". Both now say: stage every change you made
+  inside your owned paths and nothing outside them; delete only scratch files you created; preserve
+  any other unexpected file and report it. This narrows the loop's deletion to the implementer's own
+  scratch files and grants nothing new; the loop file stays the pinned upstream file byte for byte.
+  The direct-path brief in `references/host-execution.md` is not loaded with the loop and keeps its
+  wording, which does not contradict the new sentence. `tests/test_workflows.py` checks through
+  Delivery's real steps that the first and rework implementer prompts and the task contract carry
+  the new sentences and no longer carry "Stage exact intended files".
+- AI Factory 1.1.2 (f18d44a) changes wording only: the Technical Gate defines a "protected or
+  high-risk area" in place (a Large hard-trigger area in `factory-classify`, or a path the project's
+  own guidance marks as protected), the `factory-small` hotfix commit line applies when the user asks
+  for the commit, and `factory-qa-loop` gives the reason for taking tap coordinates from the UI tree
+  and runs its adb steps through a device tool the user's or project's instructions name. No factory
+  text is vendored and nothing changes in this bundle: the hard triggers already make such work Large,
+  which needs the owner's approval of the plan, and the repository's own instructions are read before
+  planning; this bundle has no hotfix flow, and its `commit` runs only after release readiness under
+  the implementation authority recorded from the user's actual request; it ships no QA device runbook.

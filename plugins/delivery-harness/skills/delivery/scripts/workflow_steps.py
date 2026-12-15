@@ -139,7 +139,8 @@ VERDICT_FORMAT = ("Return the verdict as the structured output: review_token, ve
                   "such lines and 160 characters), defects (only real ones, each with file, line, kind, severity, a summary and a "
                   "concrete failing scenario).")
 BRIEF = ("You are not alone in this repository. Work only in your assigned worktree and owned paths. Do not revert others' "
-         "changes. Preserve any unexpected work and report it. Stage exact intended files. Do not commit, push, open a PR, "
+         "changes. Stage every change you made inside your owned paths and nothing outside them. Delete only scratch files "
+         "you created; preserve any other unexpected file and report it. Do not commit, push, open a PR, "
          "merge, deploy, or mutate product/session records. Run only the safe planned gates; gates with external or "
          "destructive effects run only under the coordinator's authority. Report actual tests and limitations.")
 

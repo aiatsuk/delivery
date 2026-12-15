@@ -832,7 +832,7 @@ def prepare_task(root, task_id: str, expected_revision=None) -> dict:
         run["tasks"][task_id] = owner
         spec = {"task": task, "worktree": owner["path"], "branch": owner["branch"], "base_sha": owner["base_sha"],
                 "attempt": owner["attempt"], "dependencies": dependencies, "run_root": str(root), "plan_hash": run["plan_hash"],
-                "spec_root": run["spec_root"], "limits": ["No commit, push, PR, merge or deployment", "Only owned paths", "Stage exact intended files", "Return the registered dispatch_id and actual source event with the report", "Report actual tests, failures and evidence"]}
+                "spec_root": run["spec_root"], "limits": ["No commit, push, PR, merge or deployment", "Only owned paths", "Stage every change you made inside your owned paths and nothing outside them", "Delete only scratch files you created; preserve any other unexpected file and report it", "Return the registered dispatch_id and actual source event with the report", "Report actual tests, failures and evidence"]}
         target = Path(root) / "tasks"
         target.mkdir(exist_ok=True)
         atomic_json(target / f"{task_id}.json", spec)
