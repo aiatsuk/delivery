@@ -26,7 +26,7 @@ export const meta = {
 
 // Kept equal to the skill version by tests/test_version.py; a saved copy that install.sh did not
 // refresh refuses args produced by another version of plan.py.
-const SCRIPT_VERSION = '0.13.1'
+const SCRIPT_VERSION = '0.13.2'
 
 const A = args
 if (!A || typeof A !== 'object' || !Array.isArray(A.tasks) || !A.schemas || !(A.scripts || A.authority)) {
@@ -204,11 +204,35 @@ const RELAY = 'Run exactly this command once and nothing else, with the longest 
   'the JSON object it prints as the structured result, unchanged; never write or guess the output yourself. A non-zero ' +
   'exit status is an expected outcome, not an error to fix. Do not edit any file.\n\n'
 
-// Every relayed answer arrives here. A relay model has returned the empty text a command printed as
-// a text of quote marks (\"\" for ""), which made an empty `blocked` block a task; a text field
-// that holds only quote marks and whitespace is read as empty, at any depth. Other text is kept.
+// Every relayed answer arrives here. Relay models have returned a text a command printed as its JSON
+// token, quote marks included: an empty text as \"\" (an empty `blocked` then blocked a task) and a
+// commit hash with a quote mark at each end (a correct HEAD then read as moved). So, at any depth, a
+// text that holds only quote marks and whitespace is read as empty, and a text that is the JSON
+// literal of a text is read as the text it encodes, again until it is not one (a text wrapped twice).
+// Line breaks a relay wrote as real characters inside the quote marks count as escaped ones. Every
+// other text is kept as it is.
 const quotesOnly = text => /^[\s"'`\u2018\u2019\u201C\u201D]*$/.test(text) && /\S/.test(text)
-const unquoted = value => (typeof value === 'string' ? (quotesOnly(value) ? '' : value)
+function literal(text) {
+  if (text.length < 2 || text[0] !== '"' || text[text.length - 1] !== '"') return null
+  // A raw control character right after an escaping backslash has no reading as JSON.
+  if (/[^\\](?:\\\\)*\\[\u0000-\u001f]/.test(text)) return null
+  try {
+    const value = JSON.parse(text.replace(/[\u0000-\u001f]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`))
+    return typeof value === 'string' ? value : null
+  } catch (error) {
+    return null
+  }
+}
+function plainText(text) {
+  let current = text
+  for (;;) {
+    if (quotesOnly(current)) return ''
+    const inner = literal(current)
+    if (inner === null) return current
+    current = inner
+  }
+}
+const unquoted = value => (typeof value === 'string' ? plainText(value)
   : Array.isArray(value) ? value.map(unquoted)
     : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unquoted(v)]))
       : value)

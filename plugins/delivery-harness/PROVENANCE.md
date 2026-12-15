@@ -11,7 +11,7 @@ See NOTICE.md for ownership and licensing boundaries; no blanket license is asse
 | spec-driven-development | 1.1.3 (c9f5c0234337c7f298f3c720628293b717d88631) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
 | product-driven-development | 0.5.2 (b885681220f38e476f3111a856642480827561a3) | Markdown model and bounded session evidence helper/tests; provenance below |
 | ai-factory | 1.1.1 (fa8de75dc1087317ef6050cd81be6fd17353c01d) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
-| orchestrate | 0.13.1 (f2926b94b96d2d37a6b9b4d0e1f30c57d303ffe5) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
+| orchestrate | 0.13.2 (f029e66745df5973a86132b3f7e4374b15020ce0) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
 | platform-change-flow | repository/local skill inspected September 13, 2026 | Fresh main, new worktrees/branches, reviewed PR/rebase merge and conservative cleanup |
 
 No license file was present in the inspected spec/product/factory repositories. No
@@ -23,7 +23,7 @@ Names here identify source workflows and supported hosts, not repository authors
 The public spec/product/factory pins name the upstream revision each integration was
 last reviewed against. The shipped spec and product helpers are adapted copies, not
 byte-for-byte copies of the pinned files; the sections below say what was adopted and
-what stays local. Orchestrate is selectively reviewed through 0.13.1 as described below. Source pins alone do not replace runtime implementations
+what stays local. Orchestrate is selectively reviewed through 0.13.2 as described below. Source pins alone do not replace runtime implementations
 or imply adoption of later upstream updates.
 
 ## Specification engine bundle (spec-driven-development 1.0.0)
@@ -324,3 +324,26 @@ the integrated review before `ready`, now at tier 3's review lens. Not adopted: 
   before. Not adopted: the upstream `authority.md` line (this bundle does not ship that reference;
   `workflow_steps.py` follows its contract) and the upstream tests (Delivery's own tests cover the
   same behaviour through its steps).
+
+## Upstream sync (1.10.2)
+
+- Orchestrate 0.13.2 (f029e66) also reads a relayed text that is the JSON literal of a text as the
+  text it encodes, at any depth and again for a text wrapped twice; line breaks written as real
+  characters inside the quote marks count as escaped ones. The quote-only rule of 0.13.1 stays and
+  every other text is kept. In a live run through 1.10.1 a relay returned every top-level text of
+  three of five gate answers as its JSON token, so the commit hash arrived with a quote mark at each
+  end; the 0.13.1 loop read the correct HEAD as moved, sent good tasks to rework and blocked two of
+  them. A `blocked` reason that arrives wrapped now ends the task with the text inside the quote
+  marks, so the 1.10.1 note above about wrapped reasons being kept applies only to texts that are
+  not a JSON text literal. The shipped `workflows/orchestrate-execute.js` is the pinned upstream file
+  byte for byte (`SCRIPT_VERSION` 0.13.2), and `workflow_steps.py args` reads that version from it.
+  The step schemas, `resume_at`, `workflow_steps.py` and the relay's model and effort are unchanged.
+  The test harness gains `relay_quotes_texts` (every top-level text of a relayed answer as its JSON
+  token, nested texts plain; `true` for every relay or a list of relay kinds) and an implementer
+  behaviour that commits, and `tests/test_workflows.py` runs Delivery's real steps in that mode: a
+  reviewed task through a red gate, a plain task and the integrated review, only gate answers
+  wrapped as in the live run, a resume at the gate, a worker commit and a real budget reason. A
+  worker commit is refused by the engine at collect (and again by a gate) before the loop's own
+  moved-HEAD check could see it, so through these steps it ends BLOCKED with the engine's reason.
+  Not adopted: the upstream `authority.md` lines (this bundle does not ship that reference) and the
+  upstream tests (Delivery's own tests cover the same behaviour through its steps).

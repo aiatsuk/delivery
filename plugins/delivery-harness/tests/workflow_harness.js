@@ -13,9 +13,14 @@
 // reviewer behaviour is {verdict, evidence?, defects?} or null. Unlisted implementers write nothing;
 // unlisted reviewers pass. With `relay_quotes_empty: true` every empty text in a relay's answer, at
 // any depth, comes back as a text of two quote characters ("\"\"" in JSON), as a relay did in a live
-// run; implementer reports and reviewer verdicts are not relayed and are left alone. Every call is
-// written to the journal as the host writes it (started, then result or failed, plus a transcript),
-// before the next agent starts.
+// run; implementer reports and reviewer verdicts are not relayed and are left alone. With
+// `relay_quotes_texts: true` every top-level text of a relay's answer comes back as its JSON token,
+// quote marks included (an empty text as two quote characters, a hash with a quote mark at each
+// end), while texts inside arrays and objects stay plain, as a relay did in three of five gate
+// answers of another live run; a list of relay kinds (`["gate"]`) limits it to those relays. An
+// implementer behaviour with `commit: "message"` also commits its staged files, as a worker that
+// breaks the never-commit rule would. Every call is written to the journal as the host writes it
+// (started, then result or failed, plus a transcript), before the next agent starts.
 // Prints {result, calls, logs, meta, unknownPhases} or {error, calls, logs}.
 //
 // Every journal line and agent here is a synthetic test artifact, not evidence that a host ran.
@@ -79,6 +84,15 @@ function quoteEmpty(value) {
   return value
 }
 
+// With `relay_quotes_texts` a relay returns each top-level text of its answer as its JSON token, after
+// it kept the fields its schema allows; nested texts (in `results`, for example) stay plain.
+function quoteTexts(kind, value) {
+  const mode = scenario.relay_quotes_texts
+  if (!(mode === true || (Array.isArray(mode) && mode.includes(kind)))) return value
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === 'string' ? JSON.stringify(v) : v]))
+}
+
 function implement(prompt, behaviour) {
   const worktree = match(prompt, /work only inside the worktree '([^']+)'/)
   const dispatch = match(prompt, /dispatch_id must be exactly (\S+?)\./)
@@ -86,6 +100,7 @@ function implement(prompt, behaviour) {
     fs.writeFileSync(path.join(worktree, file), content)
     git(worktree, 'add', '--', file)
   }
+  if (behaviour && behaviour.commit) git(worktree, 'commit', '-q', '-m', behaviour.commit)
   return {
     dispatch_id: dispatch, summary: 'Scripted fixture implementer; edited only the listed files.',
     tests: [{ command: ['git', 'diff', '--cached', '--check'], exit_code: 0, outcome: 'Synthetic fixture observation.' }],
@@ -116,7 +131,7 @@ async function agent(prompt, opts = {}) {
   if (scripted === null) {
     value = null
   } else if (RELAYS.has(kind)) {
-    value = quoteEmpty(structured(relay(prompt), opts.schema))
+    value = quoteTexts(kind, quoteEmpty(structured(relay(prompt), opts.schema)))
   } else if (kind === 'impl' || kind === 'rework') {
     value = structured(implement(prompt, scripted), opts.schema)
   } else if (kind === 'review') {

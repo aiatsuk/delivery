@@ -25,6 +25,8 @@ LOOP = ROOT / "skills/delivery/workflows/orchestrate-execute.js"
 STEPS = SCRIPTS / "workflow_steps.py"
 HARNESS = Path(__file__).resolve().with_name("workflow_harness.js")
 NODE = shutil.which("node")
+RELAYED = ("prepare", "dispatch", "collect", "gate", "return", "review-open", "review-close", "finish")
+AFTER_PREPARE = list(RELAYED[1:])
 
 
 def dependent_plan():
@@ -43,13 +45,14 @@ class LoopTests(RunFixture):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return json.loads(result.stdout)
 
-    def loop(self, flow_args, agents=None, run_id="wf_loop-0001", relay_keeps=None, relay_quotes_empty=False):
+    def loop(self, flow_args, agents=None, run_id="wf_loop-0001", relay_keeps=None, relay_quotes_empty=False, relay_quotes_texts=None):
         journal = self.host_root / "fixture-project" / "fixture-session" / "subagents" / "workflows" / run_id
         with tempfile.TemporaryDirectory() as tmp:
             scenario = Path(tmp) / "scenario.json"
             scenario.write_text(json.dumps({"args": flow_args, "journal": str(journal), "agents": agents or {},
                                             **({"relay_keeps": relay_keeps} if relay_keeps else {}),
-                                            **({"relay_quotes_empty": True} if relay_quotes_empty else {})}))
+                                            **({"relay_quotes_empty": True} if relay_quotes_empty else {}),
+                                            **({"relay_quotes_texts": relay_quotes_texts} if relay_quotes_texts else {})}))
             proc = subprocess.run([NODE, str(HARNESS), str(LOOP), str(scenario)], capture_output=True, text=True, timeout=600)
         out = json.loads(proc.stdout)
         self.assertNotIn("error", out, out.get("error"))
@@ -514,6 +517,129 @@ class LoopTests(RunFixture):
         result = self.result(out)
         self.assertEqual("BLOCKED", result["status"])
         self.assertIn("non_converging", result["reason"])
+        self.assertEqual("BLOCKED", e.load(self.root)["state"])
+
+    # ---- relays that return every top-level text as its JSON token, quote marks included
+    #
+    # In a live run through the 1.10.1 loop (orchestrate 0.13.1) three of five gate answers came back
+    # with every top-level text wrapped: an empty text as '""' and the commit hash and staged tree with
+    # a quote mark at each end, while the texts inside `results` stayed plain. That loop emptied the
+    # quote-only texts but kept the quoted hash, reported a correct task's HEAD as moved and sent it to
+    # rework until the budget blocked it. The 1.10.2 loop (orchestrate 0.13.2) reads a relayed JSON text
+    # literal as the text it encodes.
+
+    def assert_wrapped(self, out, label, *fields):
+        answer = self.relayed(out, label)
+        for field in fields:
+            with self.subTest(relayed=label, field=field):
+                text = answer[field]
+                self.assertTrue(len(text) >= 2 and text[0] == '"' and text[-1] == '"', text)
+                self.assertNotEqual(text, json.loads(text))
+
+    def test_relays_that_quote_every_text_still_verify_a_reviewed_task_through_a_red_gate(self):
+        self.begin()
+        out = self.loop(self.steps("args", "--lens", "conformance"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}}],
+                                                                       "rework:value:L0r1": [{"write": {"value.txt": "after\n"}}]},
+                        relay_quotes_texts=True)
+        result = self.result(out)
+        self.assertEqual(("PASS", "", 1), (result["status"], result["reason"], result.get("rounds")), result.get("reason"))
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0", "return:value:r0",
+                          "dispatch:value:r1", "rework:value:L0r1", "collect:value:r1", "gate:value:L0r1",
+                          "review-open:value:r1", "review:value:r1:conformance", "review-close:value:r1", "finish:value"], self.labels(out))
+        for label in ("prepare:value", "dispatch:value:r0", "collect:value:r0", "gate:value:L0r0", "return:value:r0",
+                      "gate:value:L0r1", "review-open:value:r1", "review-close:value:r1", "finish:value"):
+            self.assert_wrapped(out, label, "blocked")
+        self.assert_wrapped(out, "prepare:value", "worktree", "head")
+        self.assert_wrapped(out, "gate:value:L0r1", "head", "tree")
+        # The red gate's rework names the gate failure, not a moved HEAD, and the prompt carries plain paths.
+        rework = self.prompt(out, "rework:value:L0r1")
+        self.assertNotIn("HEAD moved", rework)
+        owner = e.load(self.root)["tasks"]["value"]
+        self.assertIn(f"work only inside the worktree '{owner['path']}'", rework)
+        self.assertEqual(json.loads(self.relayed(out, "gate:value:L0r1")["head"]), result["gate"]["head"])
+        self.assertEqual(("", ""), (result["gate"]["blocked"], result["gate"]["attempt_dir"]))
+        run = e.load(self.root)
+        self.assertEqual(("VERIFIED", 1), (run["tasks"]["value"]["status"], run["tasks"]["value"]["rework_rounds"]))
+        self.assertEqual(("value", "PASS"), (run["reviews"][-1]["task"], run["reviews"][-1]["verdict"]))
+
+    def test_relays_that_quote_every_text_still_verify_a_plain_task_and_the_integrated_review(self):
+        self.begin()
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]}, relay_quotes_texts=True)
+        result = self.result(out)
+        self.assertEqual(("PASS", "", 0), (result["status"], result["reason"], result.get("rounds")), result.get("reason"))
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0", "finish:value"], self.labels(out))
+        self.assert_wrapped(out, "gate:value:L0r0", "blocked", "head", "tree", "attempt_dir", "tail")
+        # Texts inside the gate's results stay plain, as in the live answers.
+        self.assertFalse(self.relayed(out, "gate:value:L0r0")["results"][0]["outcome"].startswith('"'))
+        self.assertEqual("VERIFIED", e.load(self.root)["tasks"]["value"]["status"])
+        e.integrate(self.root)
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "delivery.py"), "gate", "--run", str(self.root), "--case", "value-check"], check=True, capture_output=True)
+        out = self.loop(self.steps("args", "--integration"), run_id="wf_loop-0002", relay_quotes_texts=True)
+        integration = out["result"]["integration"]
+        self.assertEqual(("PASS", ""), (integration["status"], integration["reason"]), integration.get("reason"))
+        self.assertEqual(["review-open:integration", "review:integration:conformance", "review-close:integration"], self.labels(out))
+        self.assert_wrapped(out, "review-open:integration", "blocked")
+        self.assert_wrapped(out, "review-close:integration", "blocked")
+        review = e.load(self.root)["reviews"][-1]
+        self.assertEqual((None, "PASS"), (review["task"], review["verdict"]))
+
+    def test_gate_relays_that_quote_every_text_as_in_the_live_run_do_not_send_a_correct_task_to_rework(self):
+        # Only the gate answers wrapped, as in the live run: the starting commit arrives plain from prepare.
+        self.begin()
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]}, relay_quotes_texts=["gate"])
+        result = self.result(out)
+        self.assertEqual(("PASS", "", 0), (result["status"], result["reason"], result.get("rounds")), result.get("reason"))
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0", "finish:value"], self.labels(out))
+        self.assertFalse(self.relayed(out, "prepare:value")["head"].startswith('"'))
+        self.assert_wrapped(out, "gate:value:L0r0", "head", "tree", "blocked")
+        self.assertEqual(self.relayed(out, "prepare:value")["head"], json.loads(self.relayed(out, "gate:value:L0r0")["head"]))
+        self.assertEqual("VERIFIED", e.load(self.root)["tasks"]["value"]["status"])
+
+    def test_relays_that_quote_every_text_still_resume_a_reported_task_at_the_gate(self):
+        # prepare's resume_at arrives as '"gate"'; the task resumes at its gate without a second dispatch.
+        self.interrupted()
+        out = self.loop(self.steps("args"), run_id="wf_loop-0002", relay_quotes_texts=True)
+        self.assert_wrapped(out, "prepare:value", "resume_at", "worktree", "head", "blocked")
+        self.assertEqual(["prepare:value", "gate:value:L0r0", "finish:value"], self.labels(out))
+        result = self.result(out)
+        self.assertEqual(("PASS", "", 0), (result["status"], result["reason"], result.get("rounds")), result.get("reason"))
+        self.assertEqual("VERIFIED", e.load(self.root)["tasks"]["value"]["status"])
+
+    def relayed_reasons(self, out):
+        """The non-empty `blocked` texts of every relayed answer, a wrapped one read as the text its JSON token encodes."""
+        texts = [call["result"]["blocked"] for call in out["calls"] if call["label"].split(":")[0] in RELAYED and call["result"]]
+        return [reason for reason in (json.loads(text) if text.startswith('"') else text for text in texts) if reason]
+
+    def test_relays_that_quote_every_text_still_stop_a_task_whose_worker_committed(self):
+        # Delivery's engine refuses a commit in the task worktree when the result is collected (and a
+        # gate refuses it again), so the loop's own moved-HEAD check is a second line behind it. The
+        # wrapped refusal must still stop the task, with the engine's text and no added quote marks.
+        # Prepare's answer stays plain so a loop that keeps a quoted worktree path still reaches collect.
+        self.begin()
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}, "commit": "A worker committed its work"}]},
+                        relay_quotes_texts=AFTER_PREPARE)
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0"], self.labels(out))
+        self.assert_wrapped(out, "collect:value:r0", "blocked")
+        result = self.result(out)
+        self.assertEqual("BLOCKED", result["status"])
+        self.assertEqual(json.loads(self.relayed(out, "collect:value:r0")["blocked"]), result["reason"])
+        self.assertIn("task_commit_forbidden", result["reason"])
+        self.assertFalse(result["reason"].startswith('"') or result["reason"].endswith('"'), result["reason"])
+        self.assertNotEqual("VERIFIED", e.load(self.root)["tasks"]["value"]["status"])
+
+    def test_relays_that_quote_every_text_keep_a_real_blocked_reason_without_quote_marks(self):
+        # Prepare's answer stays plain, as in the commit test above; every later relay wraps its texts.
+        self.begin()
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}}],
+                                             "rework:value:L0r1": [{"write": {"value.txt": "still wrong\n"}}]}, relay_quotes_texts=AFTER_PREPARE)
+        result = self.result(out)
+        self.assertEqual("BLOCKED", result["status"])
+        self.assertIn("non_converging", result["reason"])
+        self.assertFalse(result["reason"].startswith('"') or result["reason"].endswith('"'), result["reason"])
+        # The relay wrapped the reason; the task ends with exactly the text inside the quote marks.
+        self.assertTrue(any(call["result"]["blocked"].startswith('"non_converging') for call in out["calls"]
+                            if call["label"].split(":")[0] in RELAYED and call["result"]), "the relay must wrap the budget reason")
+        self.assertIn(result["reason"], self.relayed_reasons(out))
         self.assertEqual("BLOCKED", e.load(self.root)["state"])
 
     def test_a_verified_task_is_refused(self):
