@@ -1,5 +1,35 @@
 # Changes
 
+## 1.10.3 — 2026-12-15
+
+Loop implementers get one staging rule instead of two that disagree; orchestrate 0.13.3 and AI Factory 1.1.2 are pinned.
+
+- What happened: the loop tells every implementer to finish with `git add -A` inside its worktree and
+  to delete new scratch files. Delivery's brief, added right after that, said "Preserve any unexpected
+  work and report it. Stage exact intended files.", and the task contract the implementer reads first
+  also said "Stage exact intended files". An implementer that settled this by staging files by name
+  and missed a new one cost a rework round.
+- What changes for you: the brief and the task contract now say "Stage every change you made inside
+  your owned paths and nothing outside them. Delete only scratch files you created; preserve any other
+  unexpected file and report it." The loop file is unchanged, the engine still checks the staged scope,
+  and an implementer may delete nothing it could not delete before. The direct-path brief keeps its
+  wording, which does not contradict this. PROVENANCE.md no longer says the loop's cleanup instruction
+  is not adopted.
+- Orchestrate 0.13.3 (076f623, tag v0.13.3): its skill opening now agrees with its delegation gate,
+  and three upstream tests cover a wrapped `blocked` text at review-open, review-close and finish. The
+  loop changes only its version; Delivery ships it byte for byte (`SCRIPT_VERSION` 0.13.3). The loop
+  refuses arguments of another version, so orchestrate 0.13.3 and Delivery 1.10.3 must be installed
+  together; refresh saved copies of the loop.
+- AI Factory 1.1.2 (f18d44a, tag v1.1.2) changes wording only: the Technical Gate defines a protected
+  or high-risk area, the small-flow hotfix commit waits for the user's ask, and the QA runbook gives a
+  reason for its tap rule and allows a device tool named by the user's or project's instructions.
+  Delivery's own rules already match (hard triggers make such work Large and need the owner's
+  approval; commits need the run's implementation authority; no device runbook is shipped), so
+  nothing else changes.
+- A new loop test runs Delivery's real steps and checks that the first and the rework implementer
+  prompts and the task contract carry the new rule and no longer say "Stage exact intended files".
+  Step schemas, `resume_at` and the relay's model and effort are unchanged.
+
 ## 1.10.2 — 2026-12-15
 
 A relay that returns texts with their quote marks no longer sends a correct task to rework (orchestrate 0.13.2).
