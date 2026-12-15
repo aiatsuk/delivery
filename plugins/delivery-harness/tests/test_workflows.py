@@ -43,12 +43,13 @@ class LoopTests(RunFixture):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return json.loads(result.stdout)
 
-    def loop(self, flow_args, agents=None, run_id="wf_loop-0001", relay_keeps=None):
+    def loop(self, flow_args, agents=None, run_id="wf_loop-0001", relay_keeps=None, relay_quotes_empty=False):
         journal = self.host_root / "fixture-project" / "fixture-session" / "subagents" / "workflows" / run_id
         with tempfile.TemporaryDirectory() as tmp:
             scenario = Path(tmp) / "scenario.json"
             scenario.write_text(json.dumps({"args": flow_args, "journal": str(journal), "agents": agents or {},
-                                            **({"relay_keeps": relay_keeps} if relay_keeps else {})}))
+                                            **({"relay_keeps": relay_keeps} if relay_keeps else {}),
+                                            **({"relay_quotes_empty": True} if relay_quotes_empty else {})}))
             proc = subprocess.run([NODE, str(HARNESS), str(LOOP), str(scenario)], capture_output=True, text=True, timeout=600)
         out = json.loads(proc.stdout)
         self.assertNotIn("error", out, out.get("error"))
@@ -457,6 +458,63 @@ class LoopTests(RunFixture):
         out = self.loop(self.steps("args"), run_id="wf_loop-0003")
         self.assertEqual(["prepare:value", "gate:value:L0r0", "finish:value"], self.labels(out))
         self.assertEqual("PASS", self.result(out)["status"], self.result(out).get("reason"))
+
+    # ---- relays that return an empty text as a text of two quote characters
+    #
+    # A live relay returned every empty text a step printed (`"blocked": ""` among them) as '""'. The
+    # 1.10.0 loop (orchestrate 0.13.0) read that `blocked` as a reason and ended a healthy task BLOCKED
+    # before its gate; the 0.13.1 loop reads a relayed text of only quote marks as empty.
+
+    def relayed(self, out, label):
+        return next(call["result"] for call in out["calls"] if call["label"] == label)
+
+    def test_relays_that_quote_empty_texts_still_verify_a_reviewed_task_through_a_red_gate(self):
+        self.begin()
+        out = self.loop(self.steps("args", "--lens", "conformance"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}}],
+                                                                       "rework:value:L0r1": [{"write": {"value.txt": "after\n"}}]},
+                        relay_quotes_empty=True)
+        result = self.result(out)
+        self.assertEqual(("PASS", "", 1), (result["status"], result["reason"], result.get("rounds")), result.get("reason"))
+        # Every relayed step of a task: prepare, dispatch, collect, gate, return, review-open, review-close, finish.
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0", "return:value:r0",
+                          "dispatch:value:r1", "rework:value:L0r1", "collect:value:r1", "gate:value:L0r1",
+                          "review-open:value:r1", "review:value:r1:conformance", "review-close:value:r1", "finish:value"], self.labels(out))
+        for label in ("prepare:value", "dispatch:value:r0", "collect:value:r0", "gate:value:L0r0", "return:value:r0",
+                      "review-open:value:r1", "review-close:value:r1", "finish:value"):
+            with self.subTest(relayed=label):
+                self.assertEqual('""', self.relayed(out, label)["blocked"])
+        self.assertEqual(("", ""), (result["gate"]["blocked"], result["gate"]["attempt_dir"]))
+        run = e.load(self.root)
+        self.assertEqual(("VERIFIED", 1), (run["tasks"]["value"]["status"], run["tasks"]["value"]["rework_rounds"]))
+        self.assertEqual(("value", "PASS"), (run["reviews"][-1]["task"], run["reviews"][-1]["verdict"]))
+
+    def test_relays_that_quote_empty_texts_still_verify_a_plain_task_and_the_integrated_review(self):
+        self.begin()
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "after\n"}}]}, relay_quotes_empty=True)
+        result = self.result(out)
+        self.assertEqual(("PASS", ""), (result["status"], result["reason"]), result.get("reason"))
+        self.assertEqual(["prepare:value", "dispatch:value:r0", "impl:value:L0", "collect:value:r0", "gate:value:L0r0", "finish:value"], self.labels(out))
+        self.assertEqual('""', self.relayed(out, "collect:value:r0")["blocked"])
+        self.assertEqual("VERIFIED", e.load(self.root)["tasks"]["value"]["status"])
+        e.integrate(self.root)
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "delivery.py"), "gate", "--run", str(self.root), "--case", "value-check"], check=True, capture_output=True)
+        out = self.loop(self.steps("args", "--integration"), run_id="wf_loop-0002", relay_quotes_empty=True)
+        integration = out["result"]["integration"]
+        self.assertEqual(("PASS", ""), (integration["status"], integration["reason"]), integration.get("reason"))
+        self.assertEqual(["review-open:integration", "review:integration:conformance", "review-close:integration"], self.labels(out))
+        self.assertEqual(('""', '""'), (self.relayed(out, "review-open:integration")["blocked"], self.relayed(out, "review-close:integration")["blocked"]))
+        review = e.load(self.root)["reviews"][-1]
+        self.assertEqual((None, "PASS"), (review["task"], review["verdict"]))
+
+    def test_relays_that_quote_empty_texts_keep_a_real_blocked_reason(self):
+        # The engine's budget reason is real text, so it still ends the task with that reason.
+        self.begin()
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}}],
+                                             "rework:value:L0r1": [{"write": {"value.txt": "still wrong\n"}}]}, relay_quotes_empty=True)
+        result = self.result(out)
+        self.assertEqual("BLOCKED", result["status"])
+        self.assertIn("non_converging", result["reason"])
+        self.assertEqual("BLOCKED", e.load(self.root)["state"])
 
     def test_a_verified_task_is_refused(self):
         self.begin()
