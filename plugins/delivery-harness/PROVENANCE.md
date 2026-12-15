@@ -11,7 +11,7 @@ See NOTICE.md for ownership and licensing boundaries; no blanket license is asse
 | spec-driven-development | 1.1.3 (c9f5c0234337c7f298f3c720628293b717d88631) | Specification/check engine, templates, technical references and regressions; exact source hashes below |
 | product-driven-development | 0.5.2 (b885681220f38e476f3111a856642480827561a3) | Markdown model and bounded session evidence helper/tests; provenance below |
 | ai-factory | 1.1.2 (f18d44a78b3f13718206fdff13b1e66ec1ee5d69) | Risk taxonomy, proportional quality gates, explicit side effects, bounded rework and honest release evidence, re-expressed in the unified contract |
-| orchestrate | 0.13.2 (f029e66745df5973a86132b3f7e4374b15020ce0) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
+| orchestrate | 0.13.3 (076f6232505ad994f6501529fea7d11df6da64a2) | The execution-loop workflow script, shipped verbatim; dependency-aware isolated work, reviewed patch integration, async review and analyzer-delta contracts; independently implemented Git/runtime protections replace broad staging |
 | platform-change-flow | repository/local skill inspected September 13, 2026 | Fresh main, new worktrees/branches, reviewed PR/rebase merge and conservative cleanup |
 
 No license file was present in the inspected spec/product/factory repositories. No
@@ -23,7 +23,7 @@ Names here identify source workflows and supported hosts, not repository authors
 The public spec/product/factory pins name the upstream revision each integration was
 last reviewed against. The shipped spec and product helpers are adapted copies, not
 byte-for-byte copies of the pinned files; the sections below say what was adopted and
-what stays local. Orchestrate is selectively reviewed through 0.13.2 as described below. Source pins alone do not replace runtime implementations
+what stays local. Orchestrate is selectively reviewed through 0.13.3 as described below. Source pins alone do not replace runtime implementations
 or imply adoption of later upstream updates.
 
 ## Specification engine bundle (spec-driven-development 1.0.0)
@@ -356,6 +356,16 @@ the integrated review before `ready`, now at tier 3's review lens. Not adopted: 
 
 ## Upstream sync (1.10.3)
 
+- Orchestrate 0.13.3 (076f623) changes only the opening of its `SKILL.md`, which now agrees with its
+  delegation gate (the no-implementing rule holds unless the gate picks a root path), adds three
+  upstream tests for a `blocked` text a relay wraps once or twice at review-open, review-close and
+  finish, and moves the loop's `SCRIPT_VERSION` to 0.13.3. The shipped `workflows/orchestrate-execute.js`
+  is the pinned upstream file byte for byte, and `workflow_steps.py args` reads that version from it.
+  Not adopted: the skill opening (this bundle does not ship orchestrate's `SKILL.md`, and its own
+  coordinator has no root path: the `direct` path still spawns a worker) and the upstream tests
+  (they drive the loop with scripted authority answers; Delivery's relay tests wrap every text
+  through its real steps but reach no refusal at review-open, review-close or finish, so those
+  three cases stay covered upstream at this revision).
 - The implementer brief now agrees with the loop it is appended to. The loop tells every implementer
   to finish with `git add -A` inside its worktree and to delete new scratch files; the brief used to
   say "Preserve any unexpected work and report it. Stage exact intended files." right after it, and
