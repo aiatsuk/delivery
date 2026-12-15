@@ -4,24 +4,24 @@
     "factory": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "21c15cd0a529c9c21cfad16aba2c7012d9c3f7db65c0bf82f5dd833832350859",
+        "plugins/delivery-harness/PROVENANCE.md": "7197d8e7f2237a05cf6f9e0a05df009739fb09d45a8195076f388b68039cee2d",
         "plugins/delivery-harness/skills/delivery/SKILL.md": "19aec426cfc20c662ea6086945ac6d6667f61a942d287bf0e599e9e23edc4d9c",
         "plugins/delivery-harness/skills/delivery/references/host-execution.md": "33d459dc62178485b44d57e2ba6aed022581dc2456d730b49f7bb41a8d577c23",
         "plugins/delivery-harness/skills/delivery/references/run-contract.md": "d8566c0834c19f67e051aa7be1dce14ba7ab26d5d78a3705bbc032f387b5d152",
         "plugins/delivery-harness/skills/delivery/scripts/delivery.py": "fa00d0bfdd1af3b4f8450007458921de557a9ac977d00698ce1afc7b8f3ff793",
-        "plugins/delivery-harness/skills/delivery/scripts/run_engine.py": "46fe50675db6b6bf6ef804069f3dbf9b6bb8654630abe4e3d8a9ef5c7dccf3b0",
+        "plugins/delivery-harness/skills/delivery/scripts/run_engine.py": "573c75161c1459fc34c2f79b4f5871ef26c1e5750207151bb3370d279e1379d9",
         "plugins/delivery-harness/tests/test_execution_control.py": "83415117c665742ac6d8ed3feaee666fab1baeabb261a770e09f9809b7bebafa",
         "plugins/delivery-harness/tests/test_run_adversarial.py": "86dc5970695cecf6d97fbae5d4c7d9fdc3665de479734e1890a3b4632826ede1",
         "plugins/delivery-harness/tests/test_run_engine.py": "d18343812ccea7f902d1854d877905f7c1c465c11158f445a340fef1a486dfd2"
       },
-      "review_file": "docs/integrations/factory/1.10.0-release.json",
-      "review_sha256": "3ac3eb5f742d637c0c4e7b3f73dae8147f9811417f2ca46aa1ae157ff0b46a0e",
-      "reviewed_revision": "fa8de75dc1087317ef6050cd81be6fd17353c01d"
+      "review_file": "docs/integrations/factory/1.10.3-release.json",
+      "review_sha256": "cef32597533970de67d4ee416c81d684fe335e9f7dddc4bc247e7ee5488ccaac",
+      "reviewed_revision": "f18d44a78b3f13718206fdff13b1e66ec1ee5d69"
     },
     "orchestrate": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "21c15cd0a529c9c21cfad16aba2c7012d9c3f7db65c0bf82f5dd833832350859",
+        "plugins/delivery-harness/PROVENANCE.md": "7197d8e7f2237a05cf6f9e0a05df009739fb09d45a8195076f388b68039cee2d",
         "plugins/delivery-harness/README.md": "0cc2ff9e0e812d15134f5597475aa204e085965ca8adb1abce81e2bec2fa503d",
         "plugins/delivery-harness/scripts/validate_bundle.py": "a80443cc94ddda5931d0637d4b1459f1186d3d35cee3d40d3463fe8cf80812d7",
         "plugins/delivery-harness/skills/delivery/SKILL.md": "19aec426cfc20c662ea6086945ac6d6667f61a942d287bf0e599e9e23edc4d9c",
@@ -33,9 +33,9 @@
         "plugins/delivery-harness/skills/delivery/scripts/delivery.py": "fa00d0bfdd1af3b4f8450007458921de557a9ac977d00698ce1afc7b8f3ff793",
         "plugins/delivery-harness/skills/delivery/scripts/gate_jobs.py": "2251f4376b567dbcb50f75c97a041843b6c15cf4f5323bc1a34f73a77d0f111a",
         "plugins/delivery-harness/skills/delivery/scripts/git_ops.py": "33a3b0273f454c85918877f3be92be8fbe4354bc81ee2e6c8430e8cf92f5892b",
-        "plugins/delivery-harness/skills/delivery/scripts/run_engine.py": "46fe50675db6b6bf6ef804069f3dbf9b6bb8654630abe4e3d8a9ef5c7dccf3b0",
+        "plugins/delivery-harness/skills/delivery/scripts/run_engine.py": "573c75161c1459fc34c2f79b4f5871ef26c1e5750207151bb3370d279e1379d9",
         "plugins/delivery-harness/skills/delivery/scripts/workflow_journal.py": "395d62d4a3b87494b120a2570411a07f1cac8c7cbc42b327847f034c86f16289",
-        "plugins/delivery-harness/skills/delivery/scripts/workflow_steps.py": "0b5394960c66fd9cd694b1c10caaace7c16f4b3ac3df2616380daeb91c54eabb",
+        "plugins/delivery-harness/skills/delivery/scripts/workflow_steps.py": "b5e9351e17bb34961541bc12352312dd04fccaace7833a56c755e7afdf66a154",
         "plugins/delivery-harness/skills/delivery/workflows/orchestrate-execute.js": "afb427c7bdfee5b616ce091300cd560b89e89e9d705b3bdad2eedc3a696a6991",
         "plugins/delivery-harness/tests/test_execution_control.py": "83415117c665742ac6d8ed3feaee666fab1baeabb261a770e09f9809b7bebafa",
         "plugins/delivery-harness/tests/test_gate_jobs.py": "75012aa1e19747529b58bc4a26dac21a9ce5ae39829ffad32012c9ac0803d738",
@@ -44,17 +44,17 @@
         "plugins/delivery-harness/tests/test_publisher.py": "b8f889fea05c1e83323bc492ec9858f69deaa7fab71d6d2cc583c073879af85b",
         "plugins/delivery-harness/tests/test_routing.py": "43b1a17c893c3af3ae4c6eca7b3fa2b9494207b53e62a586171c6ec730875853",
         "plugins/delivery-harness/tests/test_run_engine.py": "d18343812ccea7f902d1854d877905f7c1c465c11158f445a340fef1a486dfd2",
-        "plugins/delivery-harness/tests/test_workflows.py": "50b6ddf5ce66fca5c0ff141d31cf4ad7b2a682e79e5399e525f7c2fbd1fc2b77",
+        "plugins/delivery-harness/tests/test_workflows.py": "eb3b89cd3637e7da5f9ccac997506a0cd90a138060749d6bc4e48499c7ada515",
         "plugins/delivery-harness/tests/workflow_harness.js": "1b2f47ee99c5b5f2aa102cc99160fc8020b750aa942055715652607094b0389a"
       },
-      "review_file": "docs/integrations/orchestrate/1.10.2-release.json",
-      "review_sha256": "108d7f8c3f0d1ce2864577743184a6d5bde5d13bb2c23d3b3d1ae3bb0c01a12a",
+      "review_file": "docs/integrations/orchestrate/1.10.3-staging-brief.json",
+      "review_sha256": "81c5a6f388058f3c6af47091b0d8ff0adcc33350f9d30c60b25abab21801e01a",
       "reviewed_revision": "f029e66745df5973a86132b3f7e4374b15020ce0"
     },
     "product-driven-development": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "21c15cd0a529c9c21cfad16aba2c7012d9c3f7db65c0bf82f5dd833832350859",
+        "plugins/delivery-harness/PROVENANCE.md": "7197d8e7f2237a05cf6f9e0a05df009739fb09d45a8195076f388b68039cee2d",
         "plugins/delivery-harness/skills/delivery/internal/product/README.md": "730caee2b98fddf70246d8641315d65b5d94560d85c3d244556d93fa83aaa9aa",
         "plugins/delivery-harness/skills/delivery/internal/product/references/artifacts.md": "994d6e710fe7ab2a8f4a10516a02f5dbe3abc7b1f9b8337cea2c693960c5823b",
         "plugins/delivery-harness/skills/delivery/internal/product/references/session-evidence.md": "b997b4673c0d57886d3604675f13809a779a49be7edfc553bbace2658ab25917",
@@ -70,7 +70,7 @@
     "spec-driven-development": {
       "disposition": "integrated",
       "integration_sha256": {
-        "plugins/delivery-harness/PROVENANCE.md": "21c15cd0a529c9c21cfad16aba2c7012d9c3f7db65c0bf82f5dd833832350859",
+        "plugins/delivery-harness/PROVENANCE.md": "7197d8e7f2237a05cf6f9e0a05df009739fb09d45a8195076f388b68039cee2d",
         "plugins/delivery-harness/README.md": "0cc2ff9e0e812d15134f5597475aa204e085965ca8adb1abce81e2bec2fa503d",
         "plugins/delivery-harness/skills/delivery/internal/spec/assets/case-review.template.md": "dfa3f107b6123f2dc5af31d378cbf2f67bda80a37120d5460d5dbd2b5120a16a",
         "plugins/delivery-harness/skills/delivery/internal/spec/assets/check-source.template.md": "9f7554ffcaaccf2f087276aceabe69794e4fdd881635e7576a065aa90af2f31b",
@@ -99,7 +99,7 @@
         "plugins/delivery-harness/skills/delivery/internal/spec/references/test-case-quality.md": "c75517ea0340fbb7af4224db85c59ee61bcc4aab04a72809269c80152dca7353",
         "plugins/delivery-harness/skills/delivery/internal/spec/references/verification.md": "a3a2ad75b9b01f6d0e39e25fd097d97640e5ebcb721513b130add5ff0e51f18f",
         "plugins/delivery-harness/skills/delivery/internal/spec/scripts/spec_flow.py": "e0d3e83a22f787d242b53a74cd1f186cc4cc8eff46b6c042e1a7ca71a5ba5aa3",
-        "plugins/delivery-harness/skills/delivery/scripts/run_engine.py": "46fe50675db6b6bf6ef804069f3dbf9b6bb8654630abe4e3d8a9ef5c7dccf3b0",
+        "plugins/delivery-harness/skills/delivery/scripts/run_engine.py": "573c75161c1459fc34c2f79b4f5871ef26c1e5750207151bb3370d279e1379d9",
         "plugins/delivery-harness/skills/delivery/scripts/snapshots.py": "d8a0cccc2ba01a9cc5a5672a008a55c3770ce0bb201a2c39619fd0b360be14b9",
         "plugins/delivery-harness/tests/spec/test_delivery_spec_regressions.py": "ab47e2035306291c0ef826a2b6251458384e9da31699338f94fb61e4ca98807c",
         "plugins/delivery-harness/tests/spec/test_spec_flow.py": "e59e09a43467c68bc7b8a9bc257a2eddb5f3974a0fff4a10d99b0b6a763d6479",

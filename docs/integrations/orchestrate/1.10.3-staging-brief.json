@@ -1,0 +1,38 @@
+{
+  "source_revision": "f029e66745df5973a86132b3f7e4374b15020ce0",
+  "disposition": "integrated",
+  "rationale": "Same pin (orchestrate 0.13.2 at f029e66), no upstream change; the shipped workflows/orchestrate-execute.js is unchanged and still equal to the pinned file. Delivery-owned change in mapped files (audit finding F6): the loop tells every implementer, in its hard limits, to finish with `git add -A` inside the worktree and `git status --porcelain`, unstage anything outside the scope, delete new scratch files and restore tracked files it did not mean to change; upstream skill/references/authority.md appends the authority's formats.brief to those limits. Delivery's brief (BRIEF in workflow_steps.py) said right after it 'Preserve any unexpected work and report it. Stage exact intended files.', and the task contract the implementer reads first (limits in run_engine.py task-prepare) said 'Stage exact intended files', so every implementer got two staging rules that disagree; staging by name and missing a new file costs a rework round ('changes in the scope are not staged'). Now BRIEF says 'Stage every change you made inside your owned paths and nothing outside them. Delete only scratch files you created; preserve any other unexpected file and report it.' and the contract's 'Stage exact intended files' is replaced by the two limits 'Stage every change you made inside your owned paths and nothing outside them' and 'Delete only scratch files you created; preserve any other unexpected file and report it'. This narrows the loop's 'delete new scratch files' to the implementer's own scratch files and grants no new deletion or staging outside the owned paths; the engine's scope check at collect and gate and its exact-path integration are unchanged. The contract is also read by direct-path workers; the direct-path brief in references/host-execution.md ('Preserve any unexpected work and report it. Stage exact intended files.') is not loaded with the loop and does not contradict the new limits, so it stays. PROVENANCE.md: the 0.4.1 note that 'the upstream instruction to delete stray files is not adopted', untrue since 1.3.0 shipped the loop verbatim, now says the instruction reaches implementers only inside their task worktree and how the brief and contract narrow it; a 1.10.3 section describes the change. Test: tests/test_workflows.py (below). No test asserted the old sentences, so none moved. The shared files run_engine.py and PROVENANCE.md are also mapped by spec-driven-development and product-driven-development (and by factory, which gets its own 1.10.3 record): the run_engine.py change is the contract's limit list only and the PROVENANCE.md change is the factory pin row, the 0.4.1 note and the 1.10.3 section, so the lock binds spec and product to the new content under their existing records; no contract those sources map changed.",
+  "reviewer": "Not independently reviewed yet. The implementer of this change wrote the change, the records and the tests below; an independent read-only review of the final diff is to follow in a follow-up commit and will replace this field. Review prose does not authenticate identity.",
+  "upstream_paths": [
+    "skill/workflows/orchestrate-execute.js",
+    "skill/references/authority.md"
+  ],
+  "integration_paths": [
+    "plugins/delivery-harness/PROVENANCE.md",
+    "plugins/delivery-harness/README.md",
+    "plugins/delivery-harness/scripts/validate_bundle.py",
+    "plugins/delivery-harness/skills/delivery/SKILL.md",
+    "plugins/delivery-harness/skills/delivery/references/analyzer-checks.md",
+    "plugins/delivery-harness/skills/delivery/references/host-execution.md",
+    "plugins/delivery-harness/skills/delivery/references/run-contract.md",
+    "plugins/delivery-harness/skills/delivery/scripts/analyzer_delta.py",
+    "plugins/delivery-harness/skills/delivery/scripts/delivery.py",
+    "plugins/delivery-harness/skills/delivery/scripts/gate_jobs.py",
+    "plugins/delivery-harness/skills/delivery/scripts/git_ops.py",
+    "plugins/delivery-harness/skills/delivery/scripts/run_engine.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_journal.py",
+    "plugins/delivery-harness/skills/delivery/scripts/workflow_steps.py",
+    "plugins/delivery-harness/skills/delivery/workflows/orchestrate-execute.js",
+    "plugins/delivery-harness/tests/test_execution_control.py",
+    "plugins/delivery-harness/tests/test_gate_jobs.py",
+    "plugins/delivery-harness/tests/test_git_ops.py",
+    "plugins/delivery-harness/tests/test_orchestrate_update.py",
+    "plugins/delivery-harness/tests/test_publisher.py",
+    "plugins/delivery-harness/tests/test_run_engine.py",
+    "plugins/delivery-harness/tests/test_workflows.py",
+    "plugins/delivery-harness/tests/workflow_harness.js",
+    "plugins/delivery-harness/skills/delivery/routing.json",
+    "plugins/delivery-harness/tests/test_routing.py"
+  ],
+  "tests": "On December 15, 2026 with the pins orchestrate f029e66, factory f18d44a, spec-driven-development c9f5c02 and product-driven-development b885681 and the phase-one content of 1.10.3 (version files still 1.10.2), each command run on its own with its exit code captured: tests.test_workflows 59 tests OK in 160 s (exit 0), including the new LoopTests.test_implementer_prompts_and_the_task_contract_agree_with_the_loops_staging_rule, which runs Delivery's real workflow_steps.py commands through the shipped loop and the workflow test harness (a task with a red first gate and one rework) and checks that the first and the rework implementer prompts carry the loop's `git add -A` instruction followed by the new brief sentences, carry neither 'Stage exact intended files' nor 'Preserve any unexpected work', and that the task contract the prompt points at (tasks/<id>.json) lists the two new limits and not the old one. With the 1.10.2 workflow_steps.py swapped in, the test fails on both prompts; with the 1.10.2 run_engine.py swapped in, it fails on the contract (both files restored and confirmed byte-identical with cmp). tests.test_run_engine 50 tests OK in 108 s (exit 0); the tools suite (python3 -S -B -m unittest discover -s tools/tests -q) 33 tests OK (exit 0); tools/upstreams.py status and make check after recording (see the hand-back). Not run locally: the full plug-in catalog (make test as a whole), a package export smoke and any live workflow-host run. This record does not authenticate test execution."
+}

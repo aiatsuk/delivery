@@ -190,6 +190,29 @@ class LoopTests(RunFixture):
         self.assertEqual((1, "VERIFIED"), (owner["rework_rounds"], owner["status"]))
         self.assertEqual("code-fix", owner["rework_history"][0]["decision"])
 
+    def test_implementer_prompts_and_the_task_contract_agree_with_the_loops_staging_rule(self):
+        # The loop says `git add -A` and delete new scratch files; Delivery's brief, appended right after
+        # it, and the task contract the implementer reads first must not say to stage by name.
+        stage = "Stage every change you made inside your owned paths and nothing outside them."
+        scratch = "Delete only scratch files you created; preserve any other unexpected file and report it."
+        self.begin()
+        out = self.loop(self.steps("args"), {"impl:value:L0": [{"write": {"value.txt": "wrong\n"}}],
+                                             "rework:value:L0r1": [{"write": {"value.txt": "after\n"}}]})
+        self.assertEqual("PASS", self.result(out)["status"], self.result(out).get("reason"))
+        for label in ("impl:value:L0", "rework:value:L0r1"):
+            with self.subTest(prompt=label):
+                prompt = self.prompt(out, label)
+                self.assertIn("Finish with `git add -A` inside the worktree", prompt)
+                self.assertIn(f"{stage} {scratch}", prompt)
+                self.assertLess(prompt.index("git add -A"), prompt.index(stage))
+                self.assertNotIn("Stage exact intended files", prompt)
+                self.assertNotIn("Preserve any unexpected work", prompt)
+        contract = json.loads((self.root / "tasks" / "value.json").read_text())
+        self.assertIn(stage.rstrip("."), contract["limits"])
+        self.assertIn(scratch.rstrip("."), contract["limits"])
+        self.assertNotIn("Stage exact intended files", contract["limits"])
+        self.assertIn(str(self.root / "tasks" / "value.json"), self.prompt(out, "impl:value:L0"))
+
     def test_a_review_fail_goes_back_through_the_engine(self):
         self.begin()
         defect = {"file": "value.txt", "line": 1, "kind": "behavior", "severity": "major", "summary": "Missing edge case.", "scenario": "Synthetic."}
