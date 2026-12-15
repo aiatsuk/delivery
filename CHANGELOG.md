@@ -1,5 +1,30 @@
 # Changes
 
+## 1.10.1 — 2026-12-15
+
+A relay that wraps an empty text in quote marks no longer stops a task (orchestrate 0.13.1).
+
+- What happened: in a live Delivery run, a relay agent (the small model that runs one step command
+  and passes its JSON back to the loop) returned every empty text the step printed as a text of two
+  quote characters. Since 1.9.1 every step prints `"blocked": ""` when nothing blocks, so the loop
+  saw `blocked` as `""` with quotes, took it as a reason and ended a healthy task BLOCKED before its
+  gate ran. The task had to be finished by hand.
+- What changes for you: such a task now goes on to its gate, review and finish as if the relay had
+  copied the output exactly. A real reason still blocks with its text unchanged, including one that
+  starts, ends or is wrapped in quote marks. Implementer reports and reviewer verdicts are not
+  relayed and are read as before.
+- It fails safe before and after: the old loop stopped the task (BLOCKED, nothing exported or
+  merged), and the new loop only treats a text made of quote marks and whitespace alone as empty;
+  every check that decides a task (the engine's guards, gates, budgets and reviews) is unchanged.
+- The fix lives in orchestrate 0.13.1 (f2926b9, tag v0.13.1), which reads any relayed text of only
+  quote marks as empty, at every depth of the answer. Delivery pins it and ships its loop byte for
+  byte (`SCRIPT_VERSION` 0.13.1). The loop refuses arguments of another version, so orchestrate
+  0.13.1 and Delivery 1.10.1 must be installed together; refresh saved copies of the loop.
+- Delivery's step schemas, `resume_at` and the relay's model and effort are unchanged.
+- The test harness can now replay a relay that quotes empty texts (`relay_quotes_empty: true`), and
+  tests run a reviewed task through a red gate, a plain task and the integrated review that way with
+  Delivery's real step commands. They end PASS with this loop and BLOCKED with the 1.10.0 loop.
+
 ## 1.10.0
 
 Upstream sync: orchestrate 0.13.0, AI Factory 1.1.1, spec-driven-development 1.1.3,

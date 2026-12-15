@@ -9,9 +9,13 @@
 // `relay_keeps: "required"`, only the fields it requires). An implementer behaviour is
 // {write: {path: content}, report: {...overrides}} or null (the agent fails); it edits and stages
 // the files in the worktree named by its prompt and returns a report with the dispatch ID, the
-// staged tree and empty open items, filtered through the report schema like a relay's answer. A reviewer behaviour is {verdict, evidence?, defects?} or null. Unlisted
-// implementers write nothing; unlisted reviewers pass. Every call is written to the journal as the
-// host writes it (started, then result or failed, plus a transcript), before the next agent starts.
+// staged tree and empty open items, filtered through the report schema like a relay's answer. A
+// reviewer behaviour is {verdict, evidence?, defects?} or null. Unlisted implementers write nothing;
+// unlisted reviewers pass. With `relay_quotes_empty: true` every empty text in a relay's answer, at
+// any depth, comes back as a text of two quote characters ("\"\"" in JSON), as a relay did in a live
+// run; implementer reports and reviewer verdicts are not relayed and are left alone. Every call is
+// written to the journal as the host writes it (started, then result or failed, plus a transcript),
+// before the next agent starts.
 // Prints {result, calls, logs, meta, unknownPhases} or {error, calls, logs}.
 //
 // Every journal line and agent here is a synthetic test artifact, not evidence that a host ran.
@@ -65,6 +69,16 @@ function structured(value, schema) {
   return Object.fromEntries(Object.entries(value).filter(([key]) => keep.has(key)))
 }
 
+// With `relay_quotes_empty: true` a relay returns each empty text the command printed as '""', after
+// it kept the fields its schema allows.
+function quoteEmpty(value) {
+  if (scenario.relay_quotes_empty !== true) return value
+  if (value === '') return '""'
+  if (Array.isArray(value)) return value.map(quoteEmpty)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, quoteEmpty(v)]))
+  return value
+}
+
 function implement(prompt, behaviour) {
   const worktree = match(prompt, /work only inside the worktree '([^']+)'/)
   const dispatch = match(prompt, /dispatch_id must be exactly (\S+?)\./)
@@ -102,7 +116,7 @@ async function agent(prompt, opts = {}) {
   if (scripted === null) {
     value = null
   } else if (RELAYS.has(kind)) {
-    value = structured(relay(prompt), opts.schema)
+    value = quoteEmpty(structured(relay(prompt), opts.schema))
   } else if (kind === 'impl' || kind === 'rework') {
     value = structured(implement(prompt, scripted), opts.schema)
   } else if (kind === 'review') {

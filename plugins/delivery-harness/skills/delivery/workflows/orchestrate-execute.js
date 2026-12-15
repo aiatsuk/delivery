@@ -26,7 +26,7 @@ export const meta = {
 
 // Kept equal to the skill version by tests/test_version.py; a saved copy that install.sh did not
 // refresh refuses args produced by another version of plan.py.
-const SCRIPT_VERSION = '0.13.0'
+const SCRIPT_VERSION = '0.13.1'
 
 const A = args
 if (!A || typeof A !== 'object' || !Array.isArray(A.tasks) || !A.schemas || !(A.scripts || A.authority)) {
@@ -204,8 +204,18 @@ const RELAY = 'Run exactly this command once and nothing else, with the longest 
   'the JSON object it prints as the structured result, unchanged; never write or guess the output yourself. A non-zero ' +
   'exit status is an expected outcome, not an error to fix. Do not edit any file.\n\n'
 
-function gatePrompt(t, level, round) {
-  return RELAY + helper('gate', ['--run-dir', q(`${A.run_dir}/gates`), '--label', q(`${t.gate_label_prefix}-L${level}r${round}`),
+// Every relayed answer arrives here. A relay model has returned the empty text a command printed as
+// a text of quote marks (\"\" for ""), which made an empty `blocked` block a task; a text field
+// that holds only quote marks and whitespace is read as empty, at any depth. Other text is kept.
+const quotesOnly = text => /^[\s"'`\u2018\u2019\u201C\u201D]*$/.test(text) && /\S/.test(text)
+const unquoted = value => (typeof value === 'string' ? (quotesOnly(value) ? '' : value)
+  : Array.isArray(value) ? value.map(unquoted)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unquoted(v)]))
+      : value)
+const relay = async (command, opts) => unquoted(await agent(RELAY + command, opts))
+
+function gateCommand(t, level, round) {
+  return helper('gate', ['--run-dir', q(`${A.run_dir}/gates`), '--label', q(`${t.gate_label_prefix}-L${level}r${round}`),
     '--worktree', q(t.worktree), ...t.scope.flatMap(s => ['--scope', q(s)]), '--', ...t.gate.map(q)])
 }
 
@@ -282,7 +292,7 @@ async function runTask(t, dependencies) {
   let expectedHead = t.start_head
   if (t.scaffold_from.length) {
     const patches = t.scaffold_from.map(id => dependencies.find(d => d.id === id).patch)
-    const scaffold = await agent(RELAY + helper('scaffold', ['--worktree', q(t.worktree), ...patches.flatMap(p => ['--patch', q(p)])]), {
+    const scaffold = await relay(helper('scaffold', ['--worktree', q(t.worktree), ...patches.flatMap(p => ['--patch', q(p)])]), {
       label: `scaffold:${t.id}`, phase: 'Finish', ...pick(A.utility || t.chain[0]), schema: A.schemas.scaffold,
     })
     if (!scaffold) return outcome('BLOCKED', 'the scaffolding agent returned no result')
@@ -299,7 +309,7 @@ async function runTask(t, dependencies) {
     if (!report) return outcome('BLOCKED', `implementer at tier ${step.tier} returned no result`, { history })
     let previous = null
     for (let round = 0; ; round++) {
-      const gate = await agent(gatePrompt(t, level, round), {
+      const gate = await relay(gateCommand(t, level, round), {
         label: `gate:${t.id}:L${level}r${round}`, phase: 'Gate', ...pick(A.utility || step), schema: A.schemas.gate,
       })
       if (!gate) return outcome('BLOCKED', 'the gate agent returned no result', { history })
@@ -316,7 +326,7 @@ async function runTask(t, dependencies) {
         reviews = verdict.reviews
         defects = verdict.defects
         if (verdict.pass) {
-          const finish = await agent(RELAY + helper('finish', ['--worktree', q(t.worktree), '--patch', q(t.patch), ...t.scope.flatMap(s => ['--scope', q(s)])]), {
+          const finish = await relay(helper('finish', ['--worktree', q(t.worktree), '--patch', q(t.patch), ...t.scope.flatMap(s => ['--scope', q(s)])]), {
             label: `finish:${t.id}`, phase: 'Finish', ...pick(A.utility || step), schema: A.schemas.finish,
           })
           if (!finish) return outcome('BLOCKED', 'the finishing agent returned no result', { history })
@@ -350,7 +360,7 @@ async function runTask(t, dependencies) {
 
 // One authority step through a relay agent; the helper prints one JSON object (references/authority.md).
 function record(sub, parts, label, schema) {
-  return agent(RELAY + authorityCommand(sub, parts), { label, phase: 'Record', ...pick(A.utility), schema: schema || A.schemas.step })
+  return relay(authorityCommand(sub, parts), { label, phase: 'Record', ...pick(A.utility), schema: schema || A.schemas.step })
 }
 
 const targetArgs = t => (t ? ['--task', q(t.id)] : ['--integration'])
@@ -433,7 +443,7 @@ async function runGoverned(t, dependencies) {
       defects = [{ file: '(report)', kind: 'other', severity: 'major', summary: 'the authority did not accept the returned result',
         scenario: got.output || 'no result was returned' }]
     } else {
-      gate = await agent(RELAY + authorityCommand('gate', [...task, '--label', q(`${t.gate_label_prefix}-r${round}`)]), {
+      gate = await relay(authorityCommand('gate', [...task, '--label', q(`${t.gate_label_prefix}-r${round}`)]), {
         label: `gate:${t.id}:L0r${round}`, phase: 'Gate', ...pick(A.utility), schema: A.schemas.gate,
       })
       if (!gate) return outcome('BLOCKED', 'the gate agent returned no result', { history })
@@ -461,7 +471,7 @@ async function runGoverned(t, dependencies) {
           return outcome('BLOCKED', verdict.blocked, { rounds: round, gate, history })
         }
         if (verdict.pass) {
-          const finish = await agent(RELAY + authorityCommand('finish', task), {
+          const finish = await relay(authorityCommand('finish', task), {
             label: `finish:${t.id}`, phase: 'Finish', ...pick(A.utility), schema: A.schemas.finish,
           })
           if (!finish) return outcome('BLOCKED', 'the finishing agent returned no result', { history })
