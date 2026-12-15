@@ -1,5 +1,31 @@
 # Changes
 
+## 1.10.2 — 2026-12-15
+
+A relay that returns texts with their quote marks no longer sends a correct task to rework (orchestrate 0.13.2).
+
+- What happened: in a live Delivery run through 1.10.1, a relay agent returned every top-level text of
+  three of five gate answers as its JSON token, quote marks included. An empty text came back as two
+  quote characters, which 1.10.1 already reads as empty, but the commit hash and the staged tree came
+  back with a quote mark at each end. The loop then saw HEAD as moved from the starting commit to the
+  same commit in quote marks, reported that the work was committed, sent a correct task to rework,
+  got the same answer again and blocked it. Two of three good tasks ended BLOCKED. Nothing passed
+  wrongly.
+- What changes for you: the loop now reads a relayed text that is the JSON literal of a text as the
+  text it encodes, at any depth and again for a text wrapped twice, so such a task goes on to its
+  gate, review and finish. A text of only quote marks still reads as empty, and every other text is
+  kept as it is. A reason that should stop a task still stops it, now with the text inside the quote
+  marks; a worker commit is still refused by Delivery's engine and ends the task BLOCKED.
+- The fix lives in orchestrate 0.13.2 (f029e66, tag v0.13.2). Delivery pins it and ships its loop
+  byte for byte (`SCRIPT_VERSION` 0.13.2). The loop refuses arguments of another version, so
+  orchestrate 0.13.2 and Delivery 1.10.2 must be installed together; refresh saved copies of the loop.
+- Delivery's step schemas, `resume_at`, `workflow_steps.py` and the relay's model and effort are
+  unchanged.
+- The test harness can now replay such a relay (`relay_quotes_texts`), and six tests run Delivery's
+  real step commands that way: a reviewed task through a red gate, a plain task and the integrated
+  review, a run where only gate answers are wrapped as in the live run, a resume at the gate, a worker
+  commit and a real budget reason. All six fail with the 1.10.1 loop and pass with this one.
+
 ## 1.10.1 — 2026-12-15
 
 A relay that wraps an empty text in quote marks no longer stops a task (orchestrate 0.13.1).
