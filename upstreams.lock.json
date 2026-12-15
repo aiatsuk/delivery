@@ -15,7 +15,7 @@
         "plugins/delivery-harness/tests/test_run_engine.py": "d18343812ccea7f902d1854d877905f7c1c465c11158f445a340fef1a486dfd2"
       },
       "review_file": "docs/integrations/factory/1.10.3-release.json",
-      "review_sha256": "cef32597533970de67d4ee416c81d684fe335e9f7dddc4bc247e7ee5488ccaac",
+      "review_sha256": "b3d554bdf0c173584fd973f4c7565feb40e2726ad6bbd3874ce5cf218b2459b6",
       "reviewed_revision": "f18d44a78b3f13718206fdff13b1e66ec1ee5d69"
     },
     "orchestrate": {
@@ -48,7 +48,7 @@
         "plugins/delivery-harness/tests/workflow_harness.js": "1b2f47ee99c5b5f2aa102cc99160fc8020b750aa942055715652607094b0389a"
       },
       "review_file": "docs/integrations/orchestrate/1.10.3-release.json",
-      "review_sha256": "31b0ffc346f5cd4fd72d1c998bff41946ed13fe85ceaf2932166d4069f0baedb",
+      "review_sha256": "2de0756818be87b5a8c2bbf7a262e60f59cc3215f096347f45e9133e836cf954",
       "reviewed_revision": "076f6232505ad994f6501529fea7d11df6da64a2"
     },
     "product-driven-development": {
